@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+{% load analytics_tags %}
+{% load static %}
+{% block title %}
+Отчёты и аналитика - Мастерская Форм
+{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/my_analytics.css' %}">
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">{{ page_title }}</h1>
+            <p class="text-muted mb-0 small">Анализ результатов ваших опросов</p>
+        </div>
+    </div>
+
+    <div class="card mb-4 border-0 shadow-sm">
+        <div class="card-body p-3">
+            <form method="get" id="filterForm">
+                <div class="row g-2">
+                    <div class="col-12 col-md-12 col-lg-4">
+                        <div class="input-group input-group-sm">
+                            <input type="text" 
+                                   class="form-control form-control-sm" 
+                                   name="search"
+                                   id="searchInput" 
+                                   placeholder="Поиск по названию..."
+                                   value="{{ search_query }}">
+                            <button class="btn btn-primary btn-sm" type="submit">
+                                <i class="bi bi-search"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-2">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white">
+                                <i class="bi bi-check-circle text-primary"></i>
+                            </span>
+                            <select class="form-select form-select-sm" name="status" id="statusFilter">
+                                <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Все статусы</option>
+                                <option value="published" {% if status_filter == 'published' %}selected{% endif %}>Опубликован</option>
+                                <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Черновик</option>
+                                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Активный</option>
+                                <option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>Истекший</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-2">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white">
+                                <i class="bi bi-bar-chart text-success"></i>
+                            </span>
+                            <select class="form-select form-select-sm" name="answers" id="answersFilter">
+                                <option value="all" {% if answers_filter == 'all' %}selected{% endif %}>Все ответы</option>
+                                <option value="has_answers" {% if answers_filter == 'has_answers' %}selected{% endif %}>Есть ответы</option>
+                                <option value="no_answers" {% if answers_filter == 'no_answers' %}selected{% endif %}>Нет ответов</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-2">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white">
+                                <i class="bi bi-sort-down text-warning"></i>
+                            </span>
+                            <select class="form-select form-select-sm" name="sort" id="sortBy">
+                                <option value="date_created_desc" {% if sort_by == 'date_created_desc' %}selected{% endif %}>Новые ↑</option>
+                                <option value="date_created_asc" {% if sort_by == 'date_created_asc' %}selected{% endif %}>Старые ↓</option>
+                                <option value="title_asc" {% if sort_by == 'title_asc' %}selected{% endif %}>А-Я</option>
+                                <option value="title_desc" {% if sort_by == 'title_desc' %}selected{% endif %}>Я-А</option>
+                                <option value="answers_desc" {% if sort_by == 'answers_desc' %}selected{% endif %}>Ответы ↑</option>
+                                <option value="answers_asc" {% if sort_by == 'answers_asc' %}selected{% endif %}>Ответы ↓</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="resetFilters">
+                            <i class="bi bi-arrow-repeat me-1"></i>Сбросить
+                        </button>
+                    </div>
+                </div>
+                
+                <input type="hidden" name="page" id="pageInput" value="1">
+            </form>
+        </div>
+    </div>
+
+    <div id="notificationBar" class="alert alert-info alert-dismissible fade show mb-3" role="alert" style="display: none;">
+        <i class="bi bi-bell-fill me-2"></i>
+        <span id="notificationMessage"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    {% if page_obj %}
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="text-muted small">
+            <i class="bi bi-info-circle me-1"></i>
+            Найдено: {{ page_obj.paginator.count }} опросов
+        </div>
+    </div>
+    {% endif %}
+
+    {% if page_obj %}
+    <div class="row g-3">
+        {% for item in page_obj %}
+        <div class="col-12 col-sm-6 col-lg-4">
+            <div class="card h-100 border-0 shadow-sm">
+                <div class="card-body d-flex flex-column p-3">
+                    <h5 class="card-title mb-2 fs-6">{{ item.form.title|truncatechars:60 }}</h5>
+                    
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        {% if item.form.is_published %}
+                        <span class="badge rounded-pill bg-primary">Опубликован</span>
+                        {% else %}
+                        <span class="badge rounded-pill bg-secondary">Черновик</span>
+                        {% endif %}
+                        
+                        {% if item.attempts_count > 0 %}
+                        <span class="badge rounded-pill bg-success">{{ item.attempts_count }} ответов</span>
+                        {% else %}
+                        <span class="badge rounded-pill bg-warning">Нет ответов</span>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mt-auto pt-2">
+                        <p class="card-text text-muted small mb-0">
+                            <i class="bi bi-clock-history me-1"></i>
+                            Создан: {{ item.form.date_created|date:'d.m.Y H:i' }}
+                        </p>
+                        {% if item.form.date_end %}
+                        <p class="card-text text-muted small mb-0 mt-1">
+                            <i class="bi bi-calendar-x me-1"></i>
+                            До: {{ item.form.date_end|date:'d.m.Y H:i' }}
+                        </p>
+                        {% endif %}
+                    </div>
+                    
+                    {% if item.has_analytics %}
+                    <div class="mt-2">
+                        <a href="{% url 'analytics:form_analytics' item.form.id %}" 
+                           class="btn btn-primary btn-sm w-100">
+                            <i class="bi bi-graph-up me-2"></i>Открыть аналитику
+                        </a>
+                    </div>
+                    {% else %}
+                    <div class="mt-2">
+                        <button class="btn btn-outline-secondary btn-sm w-100" disabled>
+                            <i class="bi bi-hourglass me-2"></i>Ожидает ответов
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav aria-label="Page navigation" class="mt-4">
+        <ul class="pagination pagination-sm justify-content-center flex-wrap">
+            {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter != 'all' %}&status={{ status_filter }}{% endif %}{% if answers_filter != 'all' %}&answers={{ answers_filter }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}">
+                    <span aria-hidden="true">&laquo;</span>
+                </a>
+            </li>
+            {% endif %}
+
+            {% for i in page_obj.paginator.page_range %}
+                {% if page_obj.number == i %}
+                <li class="page-item active d-none d-sm-block">
+                    <span class="page-link">{{ i }}</span>
+                </li>
+                {% elif i > page_obj.number|add:'-3' and i < page_obj.number|add:'3' %}
+                <li class="page-item d-none d-sm-block">
+                    <a class="page-link" href="?page={{ i }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter != 'all' %}&status={{ status_filter }}{% endif %}{% if answers_filter != 'all' %}&answers={{ answers_filter }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}">{{ i }}</a>
+                </li>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if status_filter != 'all' %}&status={{ status_filter }}{% endif %}{% if answers_filter != 'all' %}&answers={{ answers_filter }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}">
+                    <span aria-hidden="true">&raquo;</span>
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+
+    {% else %}
+    <div class="text-center py-5">
+        <div class="display-1 text-muted mb-3">
+            <i class="bi bi-search"></i>
+        </div>
+        <h3 class="h4 text-muted mb-3">Ничего не найдено</h3>
+        <p class="text-muted mb-4 small">
+            {% if search_query or status_filter != 'all' or answers_filter != 'all' %}
+                По вашему запросу "{{ search_query }}" и выбранным фильтрам ничего не найдено.<br>
+                Попробуйте изменить параметры поиска или сбросить фильтры.
+            {% else %}
+                У вас пока нет опросов. Создайте опрос и получите первые ответы для анализа.
+            {% endif %}
+        </p>
+        {% if search_query or status_filter != 'all' or answers_filter != 'all' %}
+        <button class="btn btn-primary btn-sm" id="resetFiltersBtn">
+            <i class="bi bi-arrow-repeat me-2"></i>Сбросить фильтры
+        </button>
+        {% else %}
+        <a href="{% url 'forms:create_form' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-circle me-2"></i>Создать опрос
+        </a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/my_analytics.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      {% block title %}
+        Мастерская Форм
+      {% endblock %}
+    </title>
+
+    {% load static %}
+    <link href="{% static 'css/bootstrap.min.css' %}" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link href="{% static 'css/themes.css' %}" rel="stylesheet" />
+
+    {% block extra_css %}
+
+    {% endblock %}
+  </head>
+  <body class="d-flex flex-column min-vh-100">
+    <header>
+      <nav class="navbar navbar-expand-lg bg-light fixed-top" data-bs-theme="light">
+        <div class="container-fluid">
+          <a class="navbar-brand" href="{% url 'home' %}">Мастерская Форм</a>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarColor01" aria-controls="navbarColor01" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
+          <div class="collapse navbar-collapse" id="navbarColor01">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+              <li class="nav-item">
+                <a class="nav-link active" href="{% url 'home' %}">Главная</a>
+              </li>
+              {% if user.is_authenticated %}
+                <li class="nav-item dropdown">
+                  <a class="nav-link dropdown-toggle" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">Мои формы</a>
+                  <div class="dropdown-menu">
+                    <a class="dropdown-item" href="{% url 'forms:my_forms' %}"><i class="bi bi-eye me-2"></i><span>Просмотр созданных</span></a>
+                    <a class="dropdown-item" href="{% url 'forms:create_form' %}"><i class="bi bi-file-earmark-plus me-2"></i><span>Создание новой</span></a>
+                    <div class="dropdown-divider"></div>
+                    <a class="dropdown-item" href="{% url 'answers:my_responses' %}"><i class="bi bi-file-earmark-check me-2"></i><span>Просмотр пройденных</span></a>
+                  </div>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link" href="{% url 'analytics:my_analytics' %}">Отчеты</a>
+                </li>
+              {% endif %}
+            </ul>
+
+            <ul class="navbar-nav mb-2 mb-lg-0">
+              {% if user.is_authenticated %}
+                <li class="nav-item dropdown">
+                  <a class="nav-link dropdown-toggle d-flex align-items-center" data-bs-toggle="dropdown" href="#" role="button" aria-haspopup="true" aria-expanded="false">
+                    <i class="bi bi-person-circle me-2"></i>
+                    <div class="d-flex flex-column lh-1">
+                      <span class="fw-medium">
+                        {% if user.first_name %}
+                          {{ user.first_name }} {{ user.last_name }}
+                        {% else %}
+                          {{ user.username }}
+                        {% endif %}
+                      </span>
+                    </div>
+                  </a>
+                  <div class="dropdown-menu dropdown-menu-end">
+                    <a class="dropdown-item d-flex align-items-center" href="{% url 'profile' %}">
+                      <i class="bi bi-person me-2"></i>
+                      <span>Профиль</span>
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    <form method="post" action="{% url 'logout' %}" class="dropdown-item p-0">
+                      {% csrf_token %}
+                      <button type="submit" class="dropdown-item d-flex align-items-center w-100 border-0 bg-transparent">
+                        <i class="bi bi-box-arrow-left me-2"></i>
+                        <span>Выйти</span>
+                      </button>
+                    </form>
+                  </div>
+                </li>
+              {% else %}
+                <li class="nav-item me-2">
+                  <a class="btn btn-outline-primary d-flex align-items-center" href="{% url 'login' %}">
+                    <i class="bi bi-box-arrow-in-right me-2"></i>
+                    <span>Войти</span>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a class="btn btn-primary d-flex align-items-center" href="{% url 'register' %}">
+                    <i class="bi bi-person-plus me-2"></i>
+                    <span>Регистрация</span>
+                  </a>
+                </li>
+              {% endif %}
+            </ul>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="flex-grow-1">
+      <div class="container py-5">
+        <div class="py-4"></div>
+        {% if messages %}
+          <div class="messages">
+            {% for message in messages %}
+              <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {% if message.tags == 'success' %}
+                  <i class="bi bi-check-circle-fill me-2"></i>
+                {% elif message.tags == 'error' %}
+                  <i class="bi bi-exclamation-circle-fill me-2"></i>
+                {% elif message.tags == 'warning' %}
+                  <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                {% else %}
+                  <i class="bi bi-info-circle-fill me-2"></i>
+                {% endif %}
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        {% block content %}
+
+        {% endblock %}
+      </div>
+    </main>
+
+    <footer class="bg-dark text-light pt-5">
+      <div class="container px-5">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-center py-1">
+          <p class="small text-light mb-2 mb-md-0">2026, Мастерская Форм</p>
+          <p class="small text-light">Б9122-09.03.04 (5)</p>
+        </div>
+      </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      function applyTheme(themeName) {
+          const body = document.body;
+          const html = document.documentElement;
+          
+          if (themeName === 'dark') {
+              html.setAttribute('data-bs-theme', 'dark');
+              body.classList.remove('high-contrast');
+          } else if (themeName === 'high-contrast') {
+              html.setAttribute('data-bs-theme', 'light');
+              body.classList.add('high-contrast');
+          } else {
+              html.setAttribute('data-bs-theme', 'light');
+              body.classList.remove('high-contrast');
+          }
+          
+          {% if not user.is_authenticated %}
+            localStorage.setItem('ui_theme', themeName);
+          {% endif %}
+      }
+      
+      document.addEventListener('DOMContentLoaded', function() {
+          let theme = '{{ user.theme|default:"light" }}';
+          {% if not user.is_authenticated %}
+              const saved = localStorage.getItem('ui_theme');
+              if (saved) theme = saved;
+          {% endif %}
+          applyTheme(theme);
+      });
+    </script>
+    {% block extra_js %}
+
+    {% endblock %}
+  </body>
+</html>

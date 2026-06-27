@@ -1,0 +1,1557 @@
+{% extends 'base.html' %}
+
+{% load static %}
+{% block title %}
+Редактирование опроса - Мастерская Форм
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 pt-3 pb-5">
+    <!-- Заголовок и управление -->
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="d-flex align-items-container" style="display: flex; align-items: center; flex: 1; min-width: 0;">
+            <a href="{% url 'forms:my_forms' %}" class="btn btn-outline-secondary btn-sm me-3 flex-shrink-0">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <div class="flex-grow-1 me-3" style="min-width: 0;">
+                <h1 class="h4 mb-0 fw-normal px-3 py-2 rounded border bg-white" id="survey-title"
+                    title="Нажмите, чтобы изменить название опроса" data-bs-toggle="tooltip" data-bs-placement="bottom">
+                    {{ form_obj.title }}
+                </h1>
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <div class="dropdown">
+                <button type="button" class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="dateDropdownBtn">
+                    <i class="bi bi-calendar-event me-1"></i>
+                    {% if form_obj.date_end %}
+                        До: {{ form_obj.date_end|date:"d.m.Y" }}
+                    {% else %}
+                        Бессрочный
+                    {% endif %}
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-3" style="min-width: 300px;">
+                    <form id="dateForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Дата окончания опроса</label>
+                            <input type="datetime-local" class="form-control" name="date_end" id="dateEndInput"
+                                {% if form_obj.date_end %}value="{{ form_obj.date_end|date:'Y-m-d\TH:i' }}"{% endif %}>
+                            <div class="form-text">Оставьте пустым для бессрочного опроса</div>
+                        </div>
+                        <div class="d-flex gap-2 justify-content-end">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="clearDateBtn">
+                                <i class="bi bi-infinity me-1"></i>Бессрочный
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary" id="saveDateBtn">
+                                <i class="bi bi-check-lg me-1"></i>Сохранить
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Кнопка настройки логики -->
+            <a href="{% url 'forms:edit_question_logic' form_obj.id %}" 
+            class="btn btn-outline-info"
+            title="Настроить логику переходов">
+                <i class="bi bi-diagram-3 me-1"></i> Логика
+            </a>
+
+            <button type="button" class="btn btn-primary" id="publishBtn">
+                {% if form_obj.is_published %}
+                <i class="bi bi-x-circle me-1"></i>Снять с публикации
+                {% else %}
+                <i class="bi bi-rocket-takeoff me-1"></i>Опубликовать
+                {% endif %}
+            </button>
+            <button type="button" class="btn btn-secondary" id="previewBtn">
+                <i class="bi bi-eye"></i>
+            </button>
+
+            {% if form_obj.is_published and form_obj.link %}
+            <button type="button" class="btn btn-secondary" id="copyLinkBtn">
+                <i class="bi bi-share"></i>
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Основная область -->
+    <div class="row g-4">
+        <!-- Панель вопросов -->
+        <div class="col-lg-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <button class="btn btn-primary w-100 mb-4" id="addQuestionBtn">
+                        <i class="bi bi-plus-lg me-2"></i>Новый вопрос
+                    </button>
+
+                    <h6 class="text-uppercase text-muted mb-3">
+                        Вопросы ({{ questions|length }})
+                    </h6>
+
+                    <div class="list-group list-group-flush" id="questionList">
+                        {% for question in questions %}
+                        <a href="#" class="list-group-item list-group-item-action border-0 py-3 draggable-item"
+                            draggable="true" data-question-id="{{ question.id }}" data-order="{{ question.order }}">
+                            <div class="d-flex align-items-center">
+                                <span class="badge bg-light text-dark me-2 fs-6">{{ question.order }}</span>
+                                <div class="flex-grow-1 text-truncate">
+                                    <div class="fw-medium mb-1">{{ question.text }}</div>
+                                </div>
+                            </div>
+                        </a>
+                        {% empty %}
+                        <div class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox display-5 mb-3"></i>
+                            <p class="mb-0">Нет вопросов</p>
+                            <small>Добавьте первый вопрос</small>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Область редактирования -->
+        <div class="col-lg-9">
+            <!-- Пустое состояние -->
+            {% if not questions %}
+            <div class="card border-0 shadow-sm">
+                <div class="card-body text-center py-5">
+                    <i class="bi bi-pencil-square display-1 text-muted mb-4"></i>
+                    <h4 class="mb-3">Начните создание опроса</h4>
+                    <p class="text-muted mb-4">Добавьте вопросы, чтобы создать полноценный опрос</p>
+                    <button class="btn btn-primary" id="addFirstQuestionBtn">
+                        <i class="bi bi-plus-lg me-2"></i>Создать первый вопрос
+                    </button>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Контейнер вопросов -->
+            <div id="questionsContainer">
+                {% for question in questions %}
+                <div class="card border-0 shadow-sm mb-3 question-card" id="question-card-{{ question.id }}"
+                    data-question-id="{{ question.id }}" data-order="{{ question.order }}">
+
+                    <!-- Заголовок вопроса -->
+                    <div class="card-header bg-white border-bottom-0 d-flex align-items-center justify-content-between">
+                        <div class="d-flex align-items-start gap-3">
+                            <span class="badge bg-light text-dark fs-6 px-3 py-2 mt-1">{{ question.order }}</span>
+                            <div class="flex-grow-1" style="min-width: 0;">
+                                <div class="fw-medium mb-1 text-wrap" style="max-width: 600px;">
+                                    {% if question.text|length > 70 %}
+                                    {{ question.text|truncatechars:70 }}
+                                    {% else %}
+                                    {{ question.text }}
+                                    {% endif %}
+                                </div>
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <!-- Тип вопроса -->
+                                    <span class="badge rounded-pill bg-info">
+                                        {{ question.type_display }}
+                                    </span>
+
+                                    <!-- Обязательность -->
+                                    {% if question.type != 'static' %}
+                                    {% if question.required %}
+                                    <span class="badge rounded-pill bg-warning">
+                                        Обязательный
+                                    </span>
+                                    {% else %}
+                                    <span class="badge rounded-pill bg-secondary">
+                                        Необязательный
+                                    </span>
+                                    {% endif %}
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="dropdown ms-2 flex-shrink-0">
+                            <button class="btn btn-link text-muted p-0" type="button" data-bs-toggle="dropdown">
+                                <i class="bi bi-three-dots-vertical fs-5"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <button class="dropdown-item edit-btn">
+                                        <i class="bi bi-pencil me-2"></i>Редактировать
+                                    </button>
+                                </li>
+                                <li>
+                                    <button class="dropdown-item text-danger delete-btn">
+                                        <i class="bi bi-trash me-2"></i>Удалить
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Редактирование вопроса (скрыто по умолчанию) -->
+                    <div class="edit-mode d-none">
+                        <div class="card-body border-top pt-4">
+                            <div class="question-form-container" data-question-id="{{ question.id }}">
+                                <!-- Будет заполнена динамически -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <!-- Форма для нового вопроса -->
+            <div id="newQuestionForm" class="d-none">
+                <!-- Будет заполнена динамически -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно для предпросмотра -->
+<div class="modal fade" id="previewModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Предпросмотр опроса</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Здесь будет предпросмотр -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+
+<script>
+(function() {
+    'use strict';
+    
+    let isSaving = false;
+    let formId = null;
+    let questionsContainer = null;
+    let surveyTitle = null;
+    let currentQuestionData = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        formId = {{ form_obj.id }};
+        questionsContainer = document.getElementById('questionsContainer');
+        surveyTitle = document.getElementById('survey-title');
+        
+        initTooltips();
+        initDateManagement();
+        initSurveyTitle();
+        initEventListeners();
+        initDragAndDrop();
+        createToastContainer();
+    });
+    
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function getCsrfToken() {
+        return document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
+    }
+
+    function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-bg-${type} border-0`;
+        toast.setAttribute('role', 'alert');
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>`;
+
+        const container = document.getElementById('toastContainer') || createToastContainer();
+        container.appendChild(toast);
+
+        const bsToast = new bootstrap.Toast(toast);
+        bsToast.show();
+
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function createToastContainer() {
+        const container = document.createElement('div');
+        container.id = 'toastContainer';
+        container.className = 'toast-container position-fixed top-0 end-0 p-3';
+        document.body.appendChild(container);
+        return container;
+    }
+
+    function initTooltips() {
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        tooltipTriggerList.map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl));
+    }
+    
+    function initSurveyTitle() {
+        if (!surveyTitle) return;
+        
+        let fullText = surveyTitle.textContent;
+
+        function truncateText() {
+            const container = surveyTitle.parentElement;
+            const containerWidth = container.offsetWidth;
+
+            const temp = document.createElement('span');
+            temp.style.visibility = 'hidden';
+            temp.style.position = 'absolute';
+            temp.style.whiteSpace = 'nowrap';
+            temp.style.font = window.getComputedStyle(surveyTitle).font;
+            document.body.appendChild(temp);
+
+            temp.textContent = fullText;
+            const fullWidth = temp.offsetWidth;
+
+            if (fullWidth <= containerWidth) {
+                surveyTitle.textContent = fullText;
+                surveyTitle.classList.remove('text-truncate');
+            } else {
+                let truncated = fullText;
+                temp.textContent = truncated + '...';
+
+                while (temp.offsetWidth > containerWidth && truncated.length > 0) {
+                    truncated = truncated.slice(0, -1);
+                    temp.textContent = truncated + '...';
+                }
+
+                surveyTitle.textContent = truncated + '...';
+                surveyTitle.classList.add('text-truncate');
+            }
+
+            document.body.removeChild(temp);
+        }
+
+        surveyTitle.addEventListener('click', function() {
+            if (!surveyTitle.isContentEditable) {
+                surveyTitle.contentEditable = 'true';
+                surveyTitle.textContent = fullText;
+                surveyTitle.classList.remove('text-truncate');
+
+                const range = document.createRange();
+                const sel = window.getSelection();
+                range.selectNodeContents(surveyTitle);
+                range.collapse(false);
+                sel.removeAllRanges();
+                sel.addRange(range);
+
+                surveyTitle.removeAttribute('data-bs-original-title');
+            }
+        });
+
+        surveyTitle.addEventListener('blur', function() {
+            if (surveyTitle.isContentEditable) {
+                const newText = surveyTitle.textContent.trim();
+                if (newText && newText !== '{{ survey.title }}') {
+                    saveSurveyTitle(newText);
+                }
+                
+                fullText = surveyTitle.textContent;
+                surveyTitle.contentEditable = 'false';
+                truncateText();
+                surveyTitle.setAttribute('data-bs-original-title', 'Нажмите, чтобы изменить название опроса');
+            }
+        });
+
+        surveyTitle.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                surveyTitle.blur();
+            }
+        });
+
+        truncateText();
+        window.addEventListener('resize', () => {
+            if (!surveyTitle.isContentEditable) truncateText();
+        });
+
+        new bootstrap.Tooltip(surveyTitle);
+    }
+
+    function saveSurveyTitle(title) {
+        const formData = new FormData();
+        formData.append('title', title);
+        formData.append('csrfmiddlewaretoken', getCsrfToken());
+
+        fetch(`/forms/edit/${formId}/`, {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => {
+            const contentType = response.headers.get('content-type');
+            if (contentType && contentType.includes('application/json')) {
+                return response.json();
+            }
+            return { success: true };
+        })
+        .then(data => {
+            if (data.success === true || data.status === 'success' || !data.error) {
+                showToast('Название сохранено', 'success');
+            } else {
+                showToast(data.error || 'Ошибка сохранения', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Название сохранено', 'success');
+        });
+    }
+    
+    function initEventListeners() {
+        document.getElementById('addFirstQuestionBtn')?.addEventListener('click', () => openQuestionForm('new'));
+        document.getElementById('addQuestionBtn')?.addEventListener('click', () => openQuestionForm('new'));
+        document.getElementById('copyLinkBtn')?.addEventListener('click', copySurveyLink);
+        document.getElementById('publishBtn')?.addEventListener('click', togglePublish);
+        document.addEventListener('click', handleQuestionActions);
+    }
+
+    function handleQuestionActions(e) {
+        const editBtn = e.target.closest('.edit-btn');
+        if (editBtn) {
+            const questionCard = editBtn.closest('.question-card');
+            const questionId = questionCard?.dataset.questionId;
+            if (questionId) openQuestionForm(questionId);
+        }
+
+        const deleteBtn = e.target.closest('.delete-btn');
+        if (deleteBtn) {
+            const questionCard = deleteBtn.closest('.question-card');
+            const questionId = questionCard?.dataset.questionId;
+            if (questionId && confirm('Удалить этот вопрос?')) {
+                deleteQuestion(questionId, questionCard);
+            }
+        }
+    }
+    
+    function createQuestionModal() {
+        if (document.getElementById('questionModal')) return;
+        
+        const modalHtml = `
+            <div class="modal fade" id="questionModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content border-0 shadow">
+                        <div class="modal-header border-bottom-0">
+                            <h5 class="modal-title">Редактирование вопроса</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body p-0" id="questionModalBody"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHtml);
+    }
+
+    function openQuestionForm(questionId) {
+        createQuestionModal();
+        
+        const modalElement = document.getElementById('questionModal');
+        const modal = new bootstrap.Modal(modalElement);
+        const modalBody = document.getElementById('questionModalBody');
+
+        modalBody.innerHTML = `
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Загрузка...</span>
+                </div>
+                <p class="mt-2 text-muted">Загрузка формы...</p>
+            </div>`;
+
+        fetch(`/forms/edit/${formId}/get-question-form/?question_id=${questionId}`)
+            .then(response => {
+                if (!response.ok) throw new Error('Network response was not ok');
+                return response.text();
+            })
+            .then(html => {
+                modalBody.innerHTML = html;
+                const form = modalBody.querySelector('form');
+                if (form) form.setAttribute('enctype', 'multipart/form-data');
+                
+                initQuestionForm(modalBody);
+                modal.show();
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                modalBody.innerHTML = `
+                    <div class="alert alert-danger m-3">
+                        <h6>Ошибка загрузки</h6>
+                        <p>Не удалось загрузить форму вопроса</p>
+                        <button class="btn btn-warning" onclick="openQuestionForm('${questionId}')">
+                            <i class="bi bi-arrow-clockwise"></i> Повторить
+                        </button>
+                    </div>`;
+            });
+    }
+    
+    function addChoiceVariant(container, text = '', points = 0) {
+        const containerEl = container.querySelector('#choiceVariantsContainer');
+        if (!containerEl) return;
+        
+        const div = document.createElement('div');
+        div.className = 'choice-variant-row d-flex align-items-center gap-2 mb-2';
+        div.innerHTML = `
+            <input type="text" class="form-control" name="choice_variant_text[]" 
+                placeholder="Вариант ответа" value="${escapeHtml(text)}" style="flex:2">
+            <input type="number" class="form-control" name="choice_variant_points[]" 
+                placeholder="Баллы" value="${points}" style="flex:1" min="0" step="0.1">
+            <button type="button" class="btn btn-outline-danger btn-sm remove-btn">
+                <i class="bi bi-trash"></i>
+            </button>
+        `;
+        
+        containerEl.appendChild(div);
+        
+        const removeBtn = div.querySelector('.remove-btn');
+        removeBtn.onclick = function() {
+            div.remove();
+        };
+    }
+
+    function loadChoiceVariants(container, data) {
+        const containerEl = container.querySelector('#choiceVariantsContainer');
+        if (!containerEl) return;
+        
+        containerEl.innerHTML = '';
+        console.log('Loading choice variants:', data.variants);
+        
+        if (data.variants && data.variants.length > 0) {
+            data.variants.forEach(v => {
+                const text = typeof v === 'object' ? (v.text || '') : v;
+                const points = typeof v === 'object' ? (v.points || 0) : 0;
+                addChoiceVariant(container, text, points);
+            });
+        } else {
+            addChoiceVariant(container, '', 0);
+        }
+        
+        const viewTypeSelect = container.querySelector('#view_type');
+        if (viewTypeSelect) {
+            const hint = container.querySelector('#choiceVariantHint');
+            if (hint) {
+                if (viewTypeSelect.value === '1') {
+                    hint.textContent = 'Для единичного выбора баллы можно указать только для одного варианта';
+                } else {
+                    hint.textContent = 'Для множественного выбора баллы можно указать для нескольких вариантов';
+                }
+            }
+        }
+    }
+
+function addRankingVariant(container, text = '', points = 0, order = 1) {
+    const containerEl = container.querySelector('#rankingVariantsContainer');
+    if (!containerEl) return;
+    
+    const variantCount = containerEl.children.length + 1;
+    const div = document.createElement('div');
+    div.className = 'ranking-variant-row d-flex align-items-center gap-2 mb-2 p-2 border rounded';
+    div.setAttribute('draggable', 'true');
+    div.dataset.order = order;
+    
+    div.innerHTML = `
+        <div class="drag-handle me-1" style="cursor: grab;">
+            <i class="bi bi-grip-vertical text-muted"></i>
+        </div>
+        <span class="badge bg-secondary rounded-pill" style="min-width: 40px;">${order}</span>
+        <input type="text" class="form-control" name="ranking_variant_text[]" 
+               placeholder="Вариант ответа" value="${escapeHtml(text)}" style="flex:3">
+        <input type="number" class="form-control" name="ranking_variant_points[]" 
+               placeholder="Баллы" value="${points}" style="flex:1" min="0" step="0.1">
+        <button type="button" class="btn btn-outline-danger btn-sm remove-btn">
+            <i class="bi bi-trash"></i>
+        </button>
+    `;
+    
+    containerEl.appendChild(div);
+    div.querySelector('.remove-btn').onclick = (e) => {
+        e.stopPropagation();
+        div.remove();
+        updateRankingOrders(container);
+    };
+    div.addEventListener('dragstart', handleDragStart);
+    div.addEventListener('dragend', handleDragEnd);
+    div.addEventListener('dragover', handleDragOver);
+    div.addEventListener('drop', handleDrop);
+    
+    const inputs = div.querySelectorAll('input, button');
+    inputs.forEach(input => {
+        input.addEventListener('mousedown', (e) => e.stopPropagation());
+        input.addEventListener('dragstart', (e) => e.preventDefault());
+    });
+}
+
+function handleDragStart(e) {
+    this.classList.add('dragging');
+    e.dataTransfer.setData('text/plain', this.dataset.order);
+    e.dataTransfer.effectAllowed = 'move';
+}
+
+function handleDragEnd(e) {
+    this.classList.remove('dragging');
+    document.querySelectorAll('.ranking-variant-row').forEach(row => {
+        row.classList.remove('drag-over');
+    });
+}
+
+function handleDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    
+    const container = document.getElementById('rankingVariantsContainer');
+    const draggingRow = container.querySelector('.dragging');
+    
+    if (draggingRow && draggingRow !== this) {
+        const rect = this.getBoundingClientRect();
+        const midY = rect.top + rect.height / 2;
+        
+        if (e.clientY < midY) {
+            container.insertBefore(draggingRow, this);
+        } else {
+            container.insertBefore(draggingRow, this.nextSibling);
+        }
+    }
+}
+
+function handleDrop(e) {
+    e.preventDefault();
+    this.classList.remove('drag-over');
+    const container = document.getElementById('rankingVariantsContainer');
+    updateRankingOrders(container);
+}
+
+function updateRankingOrders(container) {
+    const rows = container.querySelectorAll('.ranking-variant-row');
+    rows.forEach((row, index) => {
+        const newOrder = index + 1;
+        row.dataset.order = newOrder;
+        const badge = row.querySelector('.badge');
+        if (badge) {
+            badge.textContent = newOrder;
+        }
+        
+        const orderInput = row.querySelector('input[name="ranking_variant_order[]"]');
+        if (orderInput) {
+            orderInput.value = newOrder;
+        }
+    });
+}
+
+function loadRankingVariants(container, data) {
+    const containerEl = container.querySelector('#rankingVariantsContainer');
+    if (!containerEl) return;
+    
+    containerEl.innerHTML = '';
+    
+    console.log('Loading ranking variants:', data.variants);
+    
+    if (data.variants && data.variants.length > 0) {
+        const sortedVariants = [...data.variants].sort((a, b) => 
+            (a.order || 0) - (b.order || 0)
+        );
+        
+        sortedVariants.forEach((v, index) => {
+            const text = typeof v === 'object' ? (v.text || '') : v;
+            const points = typeof v === 'object' ? (v.points || 0) : 0;
+            const order = typeof v === 'object' ? (v.order || index + 1) : index + 1;
+            addRankingVariant(container, text, points, order);
+        });
+    } else {
+        addRankingVariant(container, '', 0, 1);
+        addRankingVariant(container, '', 0, 2);
+    }
+}
+
+    function addCorrectAnswer(container, type, text = '', points = 0) {
+        const containerEl = container.querySelector('#correctAnswersContainer');
+        if (!containerEl) return;
+        
+        if (type === 'text' || type === 'numeric' || (type === 'datetime' && document.getElementById('view_type')?.value === '1')) {
+            containerEl.innerHTML = '';
+            
+            const div = document.createElement('div');
+            div.className = 'correct-answer-row d-flex align-items-center gap-2 mb-2';
+    
+            let inputHtml = '';
+            if (type === 'datetime' && document.getElementById('view_type')?.value === '1') {
+                inputHtml = `
+                    <input type="date" class="form-control" name="correct_answer_text[]" 
+                        placeholder="ДД.ММ.ГГГГ" value="${escapeHtml(text)}" style="flex:3">
+                    <small class="text-muted">Формат: ДД.ММ.ГГГГ</small>
+                `;
+            } else {
+                inputHtml = `
+                    <input type="text" class="form-control" name="correct_answer_text[]" 
+                        placeholder="Правильный ответ" value="${escapeHtml(text)}" style="flex:3">
+                `;
+            }
+            
+            div.innerHTML = `
+                ${inputHtml}
+                <input type="number" class="form-control" name="correct_answer_points[]" 
+                    placeholder="Баллы" value="${points}" style="flex:1" min="0" step="0.1">
+            `;
+            
+            containerEl.appendChild(div);
+            
+            const addBtn = container.querySelector('#addCorrectAnswerBtn');
+            if (addBtn) addBtn.style.display = 'none';
+            
+            const hint = container.querySelector('#correctAnswerHint');
+            if (hint) {
+                if (type === 'datetime' && document.getElementById('view_type')?.value === '1') {
+                    hint.textContent = 'Для этого типа вопроса можно указать только один правильный ответ в формате ДД.ММ.ГГГГ';
+                } else {
+                    hint.textContent = 'Для этого типа вопроса можно указать только один правильный ответ';
+                }
+            }
+        }
+    }
+
+    function loadCorrectAnswers(container, type, data) {
+        const containerEl = container.querySelector('#correctAnswersContainer');
+        if (!containerEl) return;
+        
+        containerEl.innerHTML = '';
+        
+        if (data.correct_answers && data.correct_answers.length > 0) {
+            let answerText = data.correct_answers[0].text || '';
+            let points = data.correct_answers[0].points || 0;
+            
+            if (type === 'datetime') {
+                const viewTypeSelect = container.querySelector('#view_type');
+                const viewType = viewTypeSelect ? viewTypeSelect.value : '1';
+                
+                if (viewType === '1' && answerText) {
+                    const dateParts = answerText.match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+                    if (dateParts) {
+                        answerText = `${dateParts[3]}-${dateParts[2]}-${dateParts[1]}`;
+                    } else {
+                        const isoParts = answerText.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                        if (!isoParts) {
+                            try {
+                                const parsed = new Date(answerText);
+                                if (!isNaN(parsed.getTime())) {
+                                    answerText = parsed.toISOString().split('T')[0];
+                                }
+                            } catch(e) {}
+                        }
+                    }
+                }
+            }
+            addCorrectAnswer(container, type, answerText, points);
+        } else {
+            addCorrectAnswer(container, type, '', 0);
+        }
+    }
+    
+    function addMatrixItem(container, type, text = '') {
+        const containerEl = container.querySelector(type === 'column' ? '#columnsContainer' : '#rowsContainer');
+        if (!containerEl) return;
+        
+        const div = document.createElement('div');
+        div.className = 'd-flex align-items-center gap-2 mb-2';
+        div.innerHTML = `
+            <input type="text" class="form-control" name="${type}_text[]" placeholder="${type === 'column' ? 'Столбец' : 'Строка'}" value="${escapeHtml(text)}">
+            <button type="button" class="btn btn-outline-danger btn-sm remove-btn"><i class="bi bi-trash"></i></button>
+        `;
+        
+        containerEl.appendChild(div);
+        div.querySelector('.remove-btn').onclick = () => div.remove();
+    }
+
+    function loadMatrixItems(container, data) {
+        const colContainer = container.querySelector('#columnsContainer');
+        const rowContainer = container.querySelector('#rowsContainer');
+        
+        console.log('Loading matrix items:', data);
+        
+        if (colContainer) {
+            colContainer.innerHTML = '';
+            if (data.columns && data.columns.length > 0) {
+                data.columns.forEach(c => {
+                    const text = typeof c === 'object' ? (c.text || '') : c;
+                    addMatrixItem(container, 'column', text);
+                });
+            } else {
+                addMatrixItem(container, 'column', '');
+                addMatrixItem(container, 'column', '');
+            }
+        }
+        
+        if (rowContainer) {
+            rowContainer.innerHTML = '';
+            if (data.rows && data.rows.length > 0) {
+                data.rows.forEach(r => {
+                    const text = typeof r === 'object' ? (r.text || '') : r;
+                    addMatrixItem(container, 'row', text);
+                });
+            } else {
+                addMatrixItem(container, 'row', '');
+                addMatrixItem(container, 'row', '');
+            }
+        }
+    }
+    
+    function initQuestionForm(container) {
+        let currentType = '';
+        
+        const dataField = container.querySelector('#questionDataField');
+        if (dataField && dataField.dataset.question && dataField.dataset.question !== 'null') {
+            try {
+                currentQuestionData = JSON.parse(dataField.dataset.question);
+            } catch (e) {
+                console.error('Could not parse question data:', e);
+                currentQuestionData = null;
+            }
+        }
+
+        const data = currentQuestionData || {};
+        
+        const typeSelect = container.querySelector('#id_question_type');
+        if (typeSelect) {
+            typeSelect.addEventListener('change', function() {
+                updateSettingsForType(this.value, container, data);
+            });
+            
+            if (typeSelect.value) {
+                updateSettingsForType(typeSelect.value, container, data);
+            }
+        }
+
+        initAddButtons(container);
+        
+        const saveBtn = container.querySelector('.save-question-btn');
+        if (saveBtn) {
+            saveBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                saveQuestionForm(container);
+            });
+        }
+
+        const removeAttachmentBtn = container.querySelector('#removeAttachmentBtn');
+        if (removeAttachmentBtn) {
+            removeAttachmentBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const existingFile = container.querySelector('#existingFile');
+                if (existingFile) existingFile.remove();
+                
+                const hiddenInput = document.createElement('input');
+                hiddenInput.type = 'hidden';
+                hiddenInput.name = 'remove_attachment';
+                hiddenInput.value = '1';
+                container.querySelector('form').appendChild(hiddenInput);
+                removeAttachmentBtn.remove();
+            });
+        }
+
+        const viewTypeSelect = container.querySelector('#view_type');
+        if (viewTypeSelect) {
+            viewTypeSelect.addEventListener('change', function() {
+                if (typeSelect.value === 'datetime') {
+                    const correctAnswersSetting = container.querySelector('.correct-answers-setting');
+                    if (this.value === '1') {
+                        correctAnswersSetting?.classList.remove('d-none');
+                        loadCorrectAnswers(container, 'datetime', data);
+                    } else {
+                        correctAnswersSetting?.classList.add('d-none');
+                    }
+                }
+            });
+        }
+    }
+
+    function initAddButtons(container) {
+        const addChoiceVariantBtn = container.querySelector('#addChoiceVariantBtn');
+        if (addChoiceVariantBtn) {
+            addChoiceVariantBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                addChoiceVariant(container);
+            });
+        }
+
+        const addRankingVariantBtn = container.querySelector('#addRankingVariantBtn');
+        if (addRankingVariantBtn) {
+            addRankingVariantBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                const containerEl = container.querySelector('#rankingVariantsContainer');
+                const newOrder = (containerEl?.children.length || 0) + 1;
+                addRankingVariant(container, '', 0, newOrder);
+            });
+        }
+
+        const addColumnBtn = container.querySelector('#addColumnBtn');
+        if (addColumnBtn) {
+            addColumnBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                addMatrixItem(container, 'column');
+            });
+        }
+
+        const addRowBtn = container.querySelector('#addRowBtn');
+        if (addRowBtn) {
+            addRowBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                addMatrixItem(container, 'row');
+            });
+        }
+    }
+    
+    function updateSettingsForType(type, container, data = {}) {
+        console.log('updateSettingsForType:', type);
+        
+        container.querySelectorAll('.type-setting').forEach(el => el.classList.add('d-none'));
+        
+
+        clearDynamicContainers(container);
+
+        if (!type) return;
+        
+        const viewTypeSelect = container.querySelector('#view_type');
+        const viewTypeSetting = container.querySelector('.view_type-setting');
+        const viewTypeLabel = container.querySelector('#view_type_label');
+        
+        switch(type) {
+            case 'static':
+                container.querySelector('.text-setting')?.classList.remove('d-none');
+                const label = container.querySelector('#text_label');
+                if (label) label.textContent = 'Текст/Заголовок';
+                break;
+                
+            case 'text':
+                showBasicSettings(container);
+                if (viewTypeSetting) viewTypeSetting.classList.remove('d-none');
+                if (viewTypeLabel) viewTypeLabel.textContent = 'Длина поля';
+                if (viewTypeSelect) {
+                    viewTypeSelect.innerHTML = `
+                        <option value="1" ${data.view_type === '1' ? 'selected' : ''}>Короткий текст</option>
+                        <option value="2" ${data.view_type === '2' ? 'selected' : ''}>Длинный текст</option>
+                    `;
+                }
+                container.querySelector('.correct-answers-setting')?.classList.remove('d-none');
+                loadCorrectAnswers(container, 'text', data);
+                break;
+                
+            case 'choice':
+                showBasicSettings(container);
+                if (viewTypeSetting) viewTypeSetting.classList.remove('d-none');
+                if (viewTypeLabel) viewTypeLabel.textContent = 'Тип выбора';
+                if (viewTypeSelect) {
+                    viewTypeSelect.innerHTML = `
+                        <option value="1" ${data.view_type === '1' ? 'selected' : ''}>Единичный выбор</option>
+                        <option value="2" ${data.view_type === '2' ? 'selected' : ''}>Множественный выбор</option>
+                    `;
+                }
+                
+                container.querySelector('.choice-variants-setting')?.classList.remove('d-none');
+                console.log('Loading data for choice:', data);
+                loadChoiceVariants(container, data);
+                break;
+                
+                container.querySelector('.choice-variants-setting')?.classList.remove('d-none');
+                loadChoiceVariants(container, data);
+                break;
+                
+            case 'numeric':
+                showBasicSettings(container);
+                if (viewTypeSetting) viewTypeSetting.classList.remove('d-none');
+                if (viewTypeLabel) viewTypeLabel.textContent = 'Тип поля';
+                if (viewTypeSelect) {
+                    viewTypeSelect.innerHTML = `
+                        <option value="1" ${data.view_type === '1' ? 'selected' : ''}>Число</option>
+                        <option value="2" ${data.view_type === '2' ? 'selected' : ''}>Шкала</option>
+                    `;
+
+                    if (data.view_type === '2') {
+                        container.querySelector('.left_label-setting')?.classList.remove('d-none');
+                        container.querySelector('.right_label-setting')?.classList.remove('d-none');
+                    } else {
+                        container.querySelector('.left_label-setting')?.classList.add('d-none');
+                        container.querySelector('.right_label-setting')?.classList.add('d-none');
+                    }
+                }
+
+                const leftLabelInput = container.querySelector('#left_label_value');
+                const rightLabelInput = container.querySelector('#right_label_value');
+                if (leftLabelInput && data.left_label !== undefined) {
+                    leftLabelInput.value = data.left_label || '';
+                }
+                if (rightLabelInput && data.right_label !== undefined) {
+                    rightLabelInput.value = data.right_label || '';
+                }
+                
+                container.querySelector('.min-setting')?.classList.remove('d-none');
+                container.querySelector('.max-setting')?.classList.remove('d-none');
+                container.querySelector('.integer_only-setting')?.classList.remove('d-none');
+                container.querySelector('.correct-answers-setting')?.classList.remove('d-none');
+                loadCorrectAnswers(container, 'numeric', data);
+                
+                const minInput = container.querySelector('#min_value');
+                const maxInput = container.querySelector('#max_value');
+
+                if (minInput) {
+                    if (data.min !== undefined && data.min !== null && data.min !== '') {
+                        minInput.value = data.min;
+                    } else {
+                        minInput.value = '';
+                    }
+                }
+                if (maxInput) {
+                    if (data.max !== undefined && data.max !== null && data.max !== '') {
+                        maxInput.value = data.max;
+                    } else {
+                        maxInput.value = '';
+                    }
+                }
+
+                const integerOnlyCheckbox = container.querySelector('#integer_only');
+                if (integerOnlyCheckbox) {
+                    if (data.integer_only !== undefined && data.integer_only !== null) {
+                        integerOnlyCheckbox.checked = data.integer_only === 'true';
+                    } else {
+                        integerOnlyCheckbox.checked = true;
+                    }
+                }
+                
+                if (viewTypeSelect) {
+                    viewTypeSelect.onchange = function() {
+                        if (this.value === '2') {
+                            container.querySelector('.left_label-setting')?.classList.remove('d-none');
+                            container.querySelector('.right_label-setting')?.classList.remove('d-none');
+                        } else {
+                            container.querySelector('.left_label-setting')?.classList.add('d-none');
+                            container.querySelector('.right_label-setting')?.classList.add('d-none');
+                        }
+                    };
+                    viewTypeSelect.onchange();
+                }
+                break;
+                
+            case 'datetime':
+                showBasicSettings(container);
+                if (viewTypeSetting) viewTypeSetting.classList.remove('d-none');
+                if (viewTypeLabel) viewTypeLabel.textContent = 'Тип поля';
+                if (viewTypeSelect) {
+                    viewTypeSelect.innerHTML = `
+                        <option value="1" ${data.view_type === '1' ? 'selected' : ''}>Дата</option>
+                        <option value="2" ${data.view_type === '2' ? 'selected' : ''}>Время</option>
+                        <option value="3" ${data.view_type === '3' ? 'selected' : ''}>Дата и время</option>
+                    `;
+                    
+                    if (viewTypeSelect.value === '1') {
+                        container.querySelector('.correct-answers-setting')?.classList.remove('d-none');
+                        loadCorrectAnswers(container, 'datetime', data);
+                    } else {
+                        container.querySelector('.correct-answers-setting')?.classList.add('d-none');
+                    }
+                    
+                    viewTypeSelect.onchange = function() {
+                        if (this.value === '1') {
+                            container.querySelector('.correct-answers-setting')?.classList.remove('d-none');
+                            loadCorrectAnswers(container, 'datetime', data);
+                        } else {
+                            container.querySelector('.correct-answers-setting')?.classList.add('d-none');
+                        }
+                    };
+                }
+                break;
+                
+            case 'file':
+                showBasicSettings(container);
+                if (viewTypeSetting) viewTypeSetting.classList.add('d-none');
+                break;
+                
+            case 'matrix':
+                showBasicSettings(container);
+                if (viewTypeSetting) viewTypeSetting.classList.remove('d-none');
+                if (viewTypeLabel) viewTypeLabel.textContent = 'Тип выбора';
+                if (viewTypeSelect) {
+                    viewTypeSelect.innerHTML = `
+                        <option value="1" ${data.view_type === '1' ? 'selected' : ''}>Радиокнопка</option>
+                        <option value="2" ${data.view_type === '2' ? 'selected' : ''}>Чекбокс</option>
+                        <option value="3" ${data.view_type === '3' ? 'selected' : ''}>Текстовое поле</option>
+                    `;
+                }
+                container.querySelector('.column-setting')?.classList.remove('d-none');
+                container.querySelector('.row-setting')?.classList.remove('d-none');
+                loadMatrixItems(container, data);
+                break;
+                
+            case 'ranking':
+                showBasicSettings(container);
+                container.querySelector('.ranking-variants-setting')?.classList.remove('d-none');
+                loadRankingVariants(container, data);
+                break;
+        }
+    }
+
+    function clearDynamicContainers(container) {
+    const choiceContainer = container.querySelector('#choiceVariantsContainer');
+    if (choiceContainer) choiceContainer.innerHTML = '';
+    
+    const rankingContainer = container.querySelector('#rankingVariantsContainer');
+    if (rankingContainer) rankingContainer.innerHTML = '';
+    
+    const correctContainer = container.querySelector('#correctAnswersContainer');
+    if (correctContainer) correctContainer.innerHTML = '';
+    
+    const columnsContainer = container.querySelector('#columnsContainer');
+    if (columnsContainer) columnsContainer.innerHTML = '';
+    
+    const rowsContainer = container.querySelector('#rowsContainer');
+    if (rowsContainer) rowsContainer.innerHTML = '';
+    
+    const minInput = container.querySelector('#min_value');
+    if (minInput) minInput.value = '';
+    
+    const maxInput = container.querySelector('#max_value');
+    if (maxInput) maxInput.value = '';
+    
+    const leftLabel = container.querySelector('#left_label_value');
+    if (leftLabel) leftLabel.value = '';
+    
+    const rightLabel = container.querySelector('#right_label_value');
+    if (rightLabel) rightLabel.value = '';
+    
+    const integerOnly = container.querySelector('#integer_only');
+    if (integerOnly) integerOnly.checked = true;
+    
+    const viewType = container.querySelector('#view_type');
+    if (viewType) viewType.innerHTML = '';
+    
+    const questionText = container.querySelector('#question_text');
+}
+
+    function showBasicSettings(container) {
+        container.querySelector('.text-setting')?.classList.remove('d-none');
+        container.querySelector('.is_required-setting')?.classList.remove('d-none');
+        container.querySelector('.attachment-setting')?.classList.remove('d-none');
+        
+        const label = container.querySelector('#text_label');
+        if (label) label.textContent = 'Текст вопроса';
+    }
+    
+    function saveQuestionForm(container) {
+        if (isSaving) return;
+
+        const form = container.querySelector('form');
+        if (!form) {
+            showToast('Форма не найдена', 'danger');
+            return;
+        }
+
+        form.querySelectorAll('.variant-data, .correct-answer-data, .ranking-data, .matrix-data').forEach(el => el.remove());
+        
+        const type = form.querySelector('#id_question_type')?.value;
+        
+        if (type === 'choice') {
+            const choiceRows = container.querySelectorAll('.choice-variant-row');
+            choiceRows.forEach((row, index) => {
+                const textInput = row.querySelector('input[name="choice_variant_text[]"]');
+                const pointsInput = row.querySelector('input[name="choice_variant_points[]"]');
+                
+                if (textInput) {
+                    const hiddenData = document.createElement('input');
+                    hiddenData.type = 'hidden';
+                    hiddenData.name = `choice_variant_data_${index}`;
+                    hiddenData.value = JSON.stringify({
+                        text: textInput.value,
+                        points: parseFloat(pointsInput?.value) || 0
+                    });
+                    hiddenData.className = 'variant-data';
+                    form.appendChild(hiddenData);
+                }
+            });
+        }
+
+else if (type === 'matrix') {
+    const columnRows = container.querySelectorAll('#columnsContainer .d-flex');
+    columnRows.forEach((row, index) => {
+        const textInput = row.querySelector('input[name="column_text[]"]');
+        if (textInput && textInput.value.trim()) {
+            const hiddenData = document.createElement('input');
+            hiddenData.type = 'hidden';
+            hiddenData.name = `column_data_${index}`;
+            hiddenData.value = JSON.stringify({
+                text: textInput.value.trim(),
+                order: index + 1
+            });
+            hiddenData.className = 'matrix-data';
+            form.appendChild(hiddenData);
+        }
+    });
+    
+    const rowRows = container.querySelectorAll('#rowsContainer .d-flex');
+    rowRows.forEach((row, index) => {
+        const textInput = row.querySelector('input[name="row_text[]"]');
+        if (textInput && textInput.value.trim()) {
+            const hiddenData = document.createElement('input');
+            hiddenData.type = 'hidden';
+            hiddenData.name = `row_data_${index}`;
+            hiddenData.value = JSON.stringify({
+                text: textInput.value.trim(),
+                order: index + 1
+            });
+            hiddenData.className = 'matrix-data';
+            form.appendChild(hiddenData);
+        }
+    });
+}
+        else if (type === 'ranking') {
+            const rankingRows = container.querySelectorAll('.ranking-variant-row');
+            rankingRows.forEach((row, index) => {
+                const textInput = row.querySelector('input[name="ranking_variant_text[]"]');
+                const pointsInput = row.querySelector('input[name="ranking_variant_points[]"]');
+                
+                if (textInput) {
+                    const hiddenData = document.createElement('input');
+                    hiddenData.type = 'hidden';
+                    hiddenData.name = `ranking_variant_data_${index}`;
+                    hiddenData.value = JSON.stringify({
+                        text: textInput.value,
+                        points: parseFloat(pointsInput?.value) || 0,
+                        order: index + 1
+                    });
+                    hiddenData.className = 'ranking-data';
+                    form.appendChild(hiddenData);
+                }
+            });
+            
+        } else if (type === 'text' || type === 'numeric' || (type === 'datetime' && form.querySelector('#view_type')?.value === '1')) {
+            const correctRows = container.querySelectorAll('.correct-answer-row');
+            correctRows.forEach((row, index) => {
+                const textInput = row.querySelector('input[name="correct_answer_text[]"]');
+                const pointsInput = row.querySelector('input[name="correct_answer_points[]"]');
+                
+                if (textInput) {
+                    let answerText = textInput.value;
+                    
+                    if (type === 'datetime' && document.getElementById('view_type')?.value === '1' && answerText) {
+                        const dateParts = answerText.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                        if (dateParts) {
+                            answerText = `${dateParts[3]}.${dateParts[2]}.${dateParts[1]}`;
+                        }
+                    }
+                    
+                    const hiddenData = document.createElement('input');
+                    hiddenData.type = 'hidden';
+                    hiddenData.name = `correct_answer_data_${index}`;
+                    hiddenData.value = JSON.stringify({
+                        text: answerText,
+                        points: parseFloat(pointsInput?.value) || 0
+                    });
+                    hiddenData.className = 'correct-answer-data';
+                    form.appendChild(hiddenData);
+                }
+            });
+        }
+
+        isSaving = true;
+        const formData = new FormData(form);
+
+        fetch(`/forms/edit/${formId}/save-question/`, {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        })
+        .then(response => response.json())
+        .then(data => {
+            isSaving = false;
+            if (data.success) {
+                showToast('Вопрос сохранён', 'success');
+                bootstrap.Modal.getInstance(document.getElementById('questionModal')).hide();
+                setTimeout(() => window.location.reload(), 800);
+            } else {
+                showToast(data.error || 'Ошибка сохранения', 'danger');
+            }
+        })
+        .catch(error => {
+            isSaving = false;
+            console.error('Error:', error);
+            showToast('Ошибка соединения', 'danger');
+        });
+    }
+    
+    function deleteQuestion(questionId, element) {
+        fetch(`/forms/edit/${formId}/delete-question/${questionId}/`, {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('Вопрос удалён', 'warning');
+                element.remove();
+
+                if (questionsContainer.querySelectorAll('.question-card').length === 0) {
+                    questionsContainer.innerHTML = `
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body text-center py-5">
+                                <i class="bi bi-pencil-square display-1 text-muted mb-4"></i>
+                                <h4 class="mb-3">Начните создание опроса</h4>
+                                <p class="text-muted mb-4">Добавьте вопросы, чтобы создать полноценный опрос</p>
+                                <button class="btn btn-primary" id="addFirstQuestionBtn">
+                                    <i class="bi bi-plus-lg me-2"></i>Создать первый вопрос
+                                </button>
+                            </div>
+                        </div>`;
+                }
+                
+                updateQuestionList();
+            } else {
+                showToast(data.error || 'Ошибка удаления', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Ошибка соединения', 'danger');
+        });
+    }
+
+    function updateQuestionList() {
+        const questionCount = questionsContainer.querySelectorAll('.question-card').length;
+        const badge = document.querySelector('#questionList .badge');
+        if (badge) badge.textContent = questionCount;
+    }
+    
+    function initDragAndDrop() {
+        const questionList = document.getElementById('questionList');
+        if (!questionList) return;
+
+        let draggedItem = null;
+
+        questionList.addEventListener('dragstart', function(e) {
+            draggedItem = e.target.closest('.draggable-item');
+            if (draggedItem) draggedItem.classList.add('opacity-50');
+        });
+
+        questionList.addEventListener('dragend', function() {
+            if (draggedItem) {
+                draggedItem.classList.remove('opacity-50');
+                saveQuestionOrder();
+                draggedItem = null;
+            }
+        });
+
+        questionList.addEventListener('dragover', function(e) {
+            e.preventDefault();
+            const afterElement = getDragAfterElement(questionList, e.clientY);
+            if (afterElement == null) {
+                questionList.appendChild(draggedItem);
+            } else {
+                questionList.insertBefore(draggedItem, afterElement);
+            }
+        });
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.draggable-item:not(.dragging)')];
+            
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                }
+                return closest;
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        function saveQuestionOrder() {
+            const items = [...questionList.querySelectorAll('.draggable-item')];
+            const orderData = items.map((item, index) => ({
+                id: item.dataset.questionId,
+                order: index + 1
+            }));
+
+            fetch(`/forms/edit/${formId}/update-order/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCsrfToken()
+                },
+                body: JSON.stringify({ order: orderData })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast('Порядок сохранён', 'success');
+                    items.forEach((item, index) => {
+                        const badge = item.querySelector('.badge');
+                        if (badge) badge.textContent = index + 1;
+                    });
+                } else {
+                    showToast('Ошибка сохранения порядка', 'danger');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showToast('Ошибка соединения', 'danger');
+            });
+        }
+    }
+    
+    function togglePublish() {
+        const currentlyPublished = {% if form_obj.is_published %}true{% else %}false{% endif %};
+        
+        const confirmText = currentlyPublished
+            ? 'Снять опрос с публикации?\nПубличная ссылка станет недействительной.'
+            : 'Опубликовать опрос?\nОн станет доступен по публичной ссылке.';
+
+        if (!confirm(confirmText)) return;
+
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', getCsrfToken());
+
+        fetch(`/forms/edit/${formId}/publish/`, {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-CSRFToken': getCsrfToken() }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, data.toast_type || 'info');
+                
+                const btn = document.getElementById('publishBtn');
+                if (data.is_published) {
+                    btn.innerHTML = '<i class="bi bi-x-circle me-1"></i>Снять с публикации';
+                    btn.classList.remove('btn-primary');
+                    btn.classList.add('btn-outline-danger');
+                } else {
+                    btn.innerHTML = '<i class="bi bi-rocket-takeoff me-1"></i>Опубликовать';
+                    btn.classList.remove('btn-outline-danger');
+                    btn.classList.add('btn-primary');
+                }
+                
+                setTimeout(() => window.location.reload(), 1200);
+            } else {
+                showToast(data.error || 'Не удалось выполнить действие', 'danger');
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            showToast('Ошибка соединения', 'danger');
+        });
+    }
+    
+    function copySurveyLink() {
+        const copyBtn = document.getElementById('copyLinkBtn');
+        const formUuid = '{{ form_obj.link }}';
+
+        if (formUuid && formUuid !== 'None') {
+            const link = `{{ request.scheme }}://{{ request.get_host }}/answers/survey/${formUuid}/`;
+            
+            const originalClasses = copyBtn.className;
+            
+            navigator.clipboard.writeText(link).then(() => {
+                copyBtn.innerHTML = '<i class="bi bi-check-circle-fill"></i>';
+                copyBtn.classList.remove('btn-secondary');
+                copyBtn.classList.add('btn-success');
+                
+                setTimeout(() => {
+                    copyBtn.innerHTML = '<i class="bi bi-share"></i>';
+                    copyBtn.className = originalClasses;
+                }, 2000);
+            }).catch(() => {
+                showToast('Не удалось скопировать ссылку', 'danger');
+            });
+        }
+    }
+
+    function initDateManagement() {
+    const saveDateBtn = document.getElementById('saveDateBtn');
+    const clearDateBtn = document.getElementById('clearDateBtn');
+    const dateEndInput = document.getElementById('dateEndInput');
+    const dateDropdownBtn = document.getElementById('dateDropdownBtn');
+    
+    if (!saveDateBtn) return;
+    
+    function updateDateButtonDisplay(dateEnd, isInfinite) {
+        if (isInfinite || !dateEnd) {
+            dateDropdownBtn.innerHTML = '<i class="bi bi-calendar-event me-1"></i> Бессрочный';
+            dateDropdownBtn.classList.remove('btn-outline-warning');
+            dateDropdownBtn.classList.add('btn-outline-secondary');
+        } else {
+            const date = new Date(dateEnd);
+            const formattedDate = `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1).toString().padStart(2, '0')}.${date.getFullYear()}`;
+            dateDropdownBtn.innerHTML = `<i class="bi bi-calendar-event me-1"></i> До: ${formattedDate}`;
+            
+            const now = new Date();
+            const daysUntilEnd = (date - now) / (1000 * 60 * 60 * 24);
+            if (daysUntilEnd < 3 && daysUntilEnd > 0) {
+                dateDropdownBtn.classList.remove('btn-outline-secondary');
+                dateDropdownBtn.classList.add('btn-outline-warning');
+            } else {
+                dateDropdownBtn.classList.remove('btn-outline-warning');
+                dateDropdownBtn.classList.add('btn-outline-secondary');
+            }
+        }
+    }
+    
+    function saveDate() {
+        const dateEnd = dateEndInput.value;
+        const isInfinite = !dateEnd;
+        
+        const formData = new FormData();
+        if (dateEnd) {
+            formData.append('date_end', dateEnd);
+            formData.append('is_infinite', 'false');
+        } else {
+            formData.append('is_infinite', 'true');
+        }
+        formData.append('csrfmiddlewaretoken', getCsrfToken());
+        
+        fetch(`/forms/edit/${formId}/update-dates/`, {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+                updateDateButtonDisplay(data.date_end, data.is_infinite);
+                
+                const dropdown = bootstrap.Dropdown.getInstance(document.querySelector('.dropdown-toggle'));
+                if (dropdown) dropdown.hide();
+            } else {
+                showToast(data.error || 'Ошибка сохранения', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Ошибка соединения', 'danger');
+        });
+    }
+    
+    saveDateBtn.addEventListener('click', saveDate);
+    
+    clearDateBtn.addEventListener('click', function() {
+        dateEndInput.value = '';
+        saveDate();
+    });
+    
+    dateEndInput.addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveDate();
+        }
+    });
+}
+
+})();
+</script>
+
+<script>
+    document.getElementById('previewBtn')?.addEventListener('click', function () {
+        const formId = {{ form_obj.id }};
+        window.open(`/answers/preview/${formId}/`, '_blank');
+    });
+</script>
+
+{% endblock %}

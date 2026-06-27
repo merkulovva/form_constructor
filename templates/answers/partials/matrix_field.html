@@ -1,0 +1,311 @@
+{% load static %}
+
+<div id="matrix-wrapper-{{ question.id }}" 
+     data-question-id="{{ question.id }}"
+     data-columns='{{ settings.column|safe }}'
+     data-rows='{{ settings.row|safe }}'
+     data-view-type='{{ settings.view_type|default:"1" }}'
+     data-required="{{ form.fields.answer.required|yesno:'true,false' }}"
+     data-prefix="q_{{ question.id }}">
+</div>
+
+<script>
+(function() {
+    const wrapper = document.getElementById('matrix-wrapper-{{ question.id }}');
+    if (!wrapper) return;
+    
+    const questionId = wrapper.dataset.questionId;
+    const viewType = wrapper.dataset.viewType || '1';
+    const required = wrapper.dataset.required === 'true';
+    const prefix = wrapper.dataset.prefix || 'q_' + questionId;
+    
+    let columns = [];
+    let rows = [];
+    
+    try {
+        let columnsStr = wrapper.dataset.columns || '[]';
+        let rowsStr = wrapper.dataset.rows || '[]';
+        
+        function decodeHtmlEntities(str) {
+            if (!str) return str;
+            const textarea = document.createElement('textarea');
+            textarea.innerHTML = str;
+            return textarea.value;
+        }
+        
+        columnsStr = decodeHtmlEntities(columnsStr);
+        rowsStr = decodeHtmlEntities(rowsStr);
+        
+        console.log('Columns string after decode:', columnsStr);
+        console.log('Rows string after decode:', rowsStr);
+        
+        columns = JSON.parse(columnsStr);
+        rows = JSON.parse(rowsStr);
+        
+        columns = columns.map(item => {
+            if (typeof item === 'object') return item.text || item.value || '';
+            return item;
+        });
+        
+        rows = rows.map(item => {
+            if (typeof item === 'object') return item.text || item.value || '';
+            return item;
+        });
+        
+        console.log('Processed columns:', columns);
+        console.log('Processed rows:', rows);
+        
+    } catch(e) {
+        console.error('Error parsing matrix data:', e);
+        wrapper.innerHTML = '<div class="alert alert-danger">Ошибка загрузки матрицы: ' + e.message + '</div>';
+        return;
+    }
+    
+    if (!columns.length || !rows.length) {
+        wrapper.innerHTML = '<div class="alert alert-warning">Матрица не содержит столбцов или строк</div>';
+        return;
+    }
+    
+    wrapper.innerHTML = '';
+    const container = document.createElement('div');
+    container.className = 'matrix-container table-responsive';
+    container.id = 'matrix-container-' + questionId;
+    wrapper.appendChild(container);
+    
+    let html = '<table class="table table-bordered align-middle mb-0" style="min-width: 300px;">';
+    
+    html += '<thead>';
+    html += '<tr>';
+    html += '<th style="background-color: #f8f9fa; width: 180px;">&nbsp;</th>';
+    for (let i = 0; i < columns.length; i++) {
+        html += `<th class="text-center" style="background-color: #f8f9fa; min-width: 100px;">${escapeHtml(columns[i])}</th>`;
+    }
+    html += '</tr>';
+    html += '</thead>';
+    
+    html += '<tbody>';
+    for (let rowIdx = 0; rowIdx < rows.length; rowIdx++) {
+        html += '<tr>';
+        html += `<th style="background-color: #f8f9fa;">${escapeHtml(rows[rowIdx])}</th>`;
+        
+        for (let colIdx = 0; colIdx < columns.length; colIdx++) {
+            const groupName = `${prefix}_row_${rowIdx}`;
+            const fieldName = `${prefix}_${rowIdx}_${colIdx}`;
+            
+            html += '<td class="text-center">';
+            html += '<div class="d-flex justify-content-center">';
+            
+            if (viewType === '1') {
+                // Радиокнопка
+                html += `<input type="radio" class="form-check-input matrix-radio" `;
+                html += `name="${groupName}" `;
+                html += `value="${escapeHtml(columns[colIdx])}" `;
+                html += `data-question-id="${questionId}" data-row="${rowIdx}" data-col="${colIdx}">`;
+            } else if (viewType === '2') {
+                // Чекбокс
+                html += `<input type="checkbox" class="form-check-input matrix-checkbox" `;
+                html += `name="${fieldName}" `;
+                html += `value="1" `;
+                html += `data-question-id="${questionId}" data-row="${rowIdx}" data-col="${colIdx}">`;
+            } else {
+                // Текстовое поле
+                html += `<input type="text" class="form-control form-control-sm text-center matrix-text" `;
+                html += `name="${fieldName}" `;
+                html += `placeholder="..." `;
+                html += `style="width: 80px;" `;
+                html += `data-question-id="${questionId}" data-row="${rowIdx}" data-col="${colIdx}">`;
+            }
+            
+            html += '</div>';
+            html += '</td>';
+        }
+        html += '</tr>';
+    }
+    html += '</tbody>';
+    html += '</table>';
+    
+    container.innerHTML = html;
+    
+    addChangeHandlers();
+    loadSavedData();
+    
+    function addChangeHandlers() {
+        container.querySelectorAll('.matrix-radio, .matrix-checkbox, .matrix-text').forEach(input => {
+            input.addEventListener('change', () => onMatrixChange());
+            input.addEventListener('input', () => onMatrixChange());
+            input.addEventListener('blur', () => onMatrixChange());
+        });
+    }
+    
+    function onMatrixChange() {
+        updateQuestionStatus();
+        if (window.scheduleAutoSave) window.scheduleAutoSave();
+    }
+    
+    function updateQuestionStatus() {
+        const matrixData = collectMatrixData();
+        const statusDiv = document.getElementById(`answerStatus${questionId}`);
+        
+        if (statusDiv) {
+            if (matrixData && matrixData.length > 0) {
+                statusDiv.className = 'answer-status badge bg-success';
+                statusDiv.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Отвечен';
+            } else {
+                statusDiv.className = 'answer-status badge bg-warning text-dark';
+                statusDiv.innerHTML = '<i class="bi bi-circle me-1"></i> Не отвечен';
+            }
+        }
+        
+        if (window.updateProgress) window.updateProgress();
+    }
+    
+    function collectMatrixData() {
+    const matrixContainer = document.getElementById('matrix-container-' + questionId);
+    if (!matrixContainer) return [];
+    
+    const table = matrixContainer.querySelector('table');
+    if (!table) return [];
+    
+    const result = [];
+    const rowsList = table.querySelectorAll('tbody tr');
+    const columnsList = table.querySelectorAll('thead th');
+    
+    const rowTexts = [];
+    rowsList.forEach(row => {
+        const th = row.querySelector('th');
+        if (th) rowTexts.push(th.textContent.trim());
+    });
+    
+    const colTexts = [];
+    for (let i = 1; i < columnsList.length; i++) {
+        colTexts.push(columnsList[i].textContent.trim());
+    }
+    
+    rowsList.forEach((row, rowIdx) => {
+        const cells = row.querySelectorAll('td');
+        cells.forEach((cell, colIdx) => {
+            const radio = cell.querySelector('input[type="radio"]:checked');
+            const checkbox = cell.querySelector('input[type="checkbox"]:checked');
+            const text = cell.querySelector('input[type="text"]');
+            
+            let answer = null;
+            if (radio) answer = radio.value;
+            else if (checkbox) answer = checkbox.checked ? '1' : null;
+            else if (text && text.value.trim() !== '') answer = text.value.trim();
+            
+            if (answer !== null && answer !== '') {
+                result.push({
+                    row: rowTexts[rowIdx] || '',
+                    column: colTexts[colIdx] || '',
+                    answer: answer
+                });
+            }
+        });
+    });
+    
+    return result;
+}
+
+    function loadSavedData() {
+        if (window.savedMatrixData && window.savedMatrixData[questionId]) {
+            const saved = window.savedMatrixData[questionId];
+            let cellIndex = 0;
+            const rowsList = container.querySelectorAll('tbody tr');
+            
+            rowsList.forEach(row => {
+                const cells = row.querySelectorAll('td');
+                cells.forEach(cell => {
+                    if (cellIndex < saved.length) {
+                        const savedItem = saved[cellIndex];
+                        const radio = cell.querySelector('input[type="radio"]');
+                        const checkbox = cell.querySelector('input[type="checkbox"]');
+                        const text = cell.querySelector('input[type="text"]');
+                        
+                        if (radio && radio.value === savedItem.answer) {
+                            radio.checked = true;
+                        } else if (checkbox && savedItem.answer === '1') {
+                            checkbox.checked = true;
+                        } else if (text) {
+                            text.value = savedItem.answer || '';
+                        }
+                        cellIndex++;
+                    }
+                });
+            });
+        }
+        
+        const form = document.getElementById('surveyForm');
+        if (form) {
+            const formData = new FormData(form);
+            for (let [key, value] of formData.entries()) {
+                if (key.startsWith(prefix) && value) {
+                    const radio = container.querySelector(`input[type="radio"][name="${key}"][value="${value}"]`);
+                    const checkbox = container.querySelector(`input[type="checkbox"][name="${key}"]`);
+                    const text = container.querySelector(`input[type="text"][name="${key}"]`);
+                    
+                    if (radio) radio.checked = true;
+                    if (checkbox) checkbox.checked = true;
+                    if (text) text.value = value;
+                }
+            }
+        }
+    }
+    
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+if (!window.collectMatrixData) {
+    window.collectMatrixData = function(qId) {
+        const container = document.getElementById('matrix-container-' + qId);
+        if (!container) return [];
+        
+        const table = container.querySelector('table');
+        if (!table) return [];
+        
+        const result = [];
+        const rowsList = table.querySelectorAll('tbody tr');
+        const columnsList = table.querySelectorAll('thead th');
+        
+        const rowTexts = [];
+        rowsList.forEach(row => {
+            const th = row.querySelector('th');
+            if (th) rowTexts.push(th.textContent.trim());
+        });
+        
+        const colTexts = [];
+        for (let i = 1; i < columnsList.length; i++) {
+            colTexts.push(columnsList[i].textContent.trim());
+        }
+        
+        rowsList.forEach((row, rowIdx) => {
+            const cells = row.querySelectorAll('td');
+            cells.forEach((cell, colIdx) => {
+                const radio = cell.querySelector('input[type="radio"]:checked');
+                const checkbox = cell.querySelector('input[type="checkbox"]:checked');
+                const text = cell.querySelector('input[type="text"]');
+                
+                let answer = null;
+                if (radio) answer = radio.value;
+                else if (checkbox) answer = checkbox.checked ? '1' : null;
+                else if (text && text.value.trim() !== '') answer = text.value.trim();
+                
+                if (answer !== null && answer !== '') {
+                    result.push({
+                        row: rowTexts[rowIdx] || '',
+                        column: colTexts[colIdx] || '',
+                        answer: answer
+                    });
+                }
+            });
+        });
+        
+        return result;
+    };
+}
+
+})();
+</script>

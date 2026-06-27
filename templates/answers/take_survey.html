@@ -1,0 +1,1140 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load answer_filters %}
+
+{% block title %}
+  {{ page_title }} - Мастерская Форм
+{% endblock %}
+
+{% block extra_css %}
+  <style>
+    .question-container {
+      transition: all 0.3s ease;
+    }
+    .question-container.hidden {
+      display: none;
+    }
+    .progress-bar {
+      transition: width 0.3s ease;
+    }
+    .auto-save-indicator {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #198754;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 0.875rem;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      z-index: 1000;
+    }
+    .auto-save-indicator.show {
+      opacity: 1;
+    }
+    .attachment-info {
+      background-color: #f8f9fa;
+      padding: 0.75rem 1rem;
+      border-radius: 0.375rem;
+      margin-top: 0.5rem;
+    }
+    .ranking-list .list-group-item {
+      cursor: move;
+      user-select: none;
+    }
+    .ranking-list .list-group-item.dragging {
+      opacity: 0.5;
+      background-color: #e9ecef;
+    }
+    .ranking-position {
+      width: 2em;
+      height: 2em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #6c757d;
+      color: white;
+      border-radius: 50%;
+    }
+    .matrix-container {
+      overflow-x: auto;
+      border-radius: 0.5rem;
+      border: 1px solid #dee2e6;
+    }
+    .matrix-container table {
+      min-width: 500px;
+      width: max-content;
+    }
+    .matrix-container th,
+    .matrix-container td {
+      padding: 12px 8px;
+      vertical-align: middle;
+    }
+    .custom-range-wrapper {
+      position: relative;
+      padding-top: 30px;
+      margin: 15px 0;
+    }
+    .floating-value {
+      position: absolute;
+      bottom: 60%;
+      left: 0;
+      transform: translateX(-50%);
+      background-color: #007bff;
+      color: white;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: bold;
+      white-space: nowrap;
+      pointer-events: none;
+      transition: left 0.1s ease;
+      margin-bottom: 12px;
+      z-index: 10;
+    }
+    .required-star {
+      color: #dc3545;
+      margin-left: 4px;
+    }
+    .answer-status.bg-success {
+      background-color: #198754 !important;
+    }
+    .answer-status.bg-warning {
+      background-color: #ffc107 !important;
+      color: #000 !important;
+    }
+    .btn-submit {
+      min-width: 180px;
+    }
+    
+    .question-container[data-question-type='static'] .answer-status {
+      background-color: #6c757d !important;
+    }
+    .question-container[data-question-type='static'] .question-number {
+      display: none;
+    }
+    
+    .progress-bar {
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .progress-wrapper {
+      position: sticky;
+      top: 95px;
+      background: white;
+      z-index: 99;
+      padding: 12px 0 8px 0;
+      margin: 0 0 1rem 0;
+      border-bottom: 1px solid #e9ecef;
+      transition: all 0.3s ease;
+    }
+    
+    @media (min-width: 769px) and (max-width: 1024px) {
+      .progress-wrapper {
+        top: 90px;
+      }
+    }
+    
+    @media (max-width: 768px) {
+      .progress-wrapper {
+        top: 80px;
+        padding: 10px 0 6px 0;
+      }
+    }
+    
+    @media (max-width: 576px) {
+      .progress-wrapper {
+        top: 75px;
+        padding: 8px 0 6px 0;
+      }
+    }
+    
+    .progress-wrapper.sticky-shadow {
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      background: rgba(255, 255, 255, 0.98);
+    }
+    
+    body {
+      scroll-padding-top: 150px;
+    }
+    
+    .progress-wrapper + form {
+      margin-top: 0;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <div class="container py-4">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+          <div class="card-body p-4">
+            <div class="text-center mb-4">
+              <h1 class="h2 mb-3">{{ form_obj.title }}</h1>
+
+              {% if preview_mode %}
+                <div class="alert alert-warning">
+                  <i class="bi bi-eye me-2"></i>Режим предпросмотра
+                </div>
+              {% endif %}
+
+              {% if form_obj.date_end %}
+                <div class="alert alert-info">
+                  <i class="bi bi-clock me-2"></i>
+                  Опрос доступен до: {{ form_obj.date_end|date:'d.m.Y H:i' }}
+                </div>
+              {% endif %}
+            </div>
+
+            <!-- Прогресс-бар с закреплением -->
+            <div class="progress-wrapper">
+              <div class="mb-3">
+                <div class="d-flex justify-content-between mb-1">
+                  <span><i class="bi bi-bar-chart-steps me-1"></i>Прогресс опроса</span>
+                  <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                  <div id="progressBar" class="progress-bar bg-primary" role="progressbar" style="width: 0%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <form method="post" enctype="multipart/form-data" id="surveyForm">
+              {% csrf_token %}
+              <input type="hidden" name="start_time" value="{{ start_time|default:'' }}" />
+              <input type="hidden" name="action" value="complete" id="actionInput" />
+
+              <div id="questionsContainer">
+                {% for item in question_forms %}
+                  <div class="question-container mb-4" data-question-id="{{ item.question.id }}" data-question-type="{{ item.question.type.name_slug }}" data-question-order="{{ item.question.order }}" data-required="{{ item.form.fields.answer.required|yesno:'true,false' }}">
+                    <div class="question-card card border-light">
+                      <div class="card-body p-3 p-md-4">
+                        <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
+                          <h3 class="h5 mb-0">
+                            {% if item.question.type.name_slug != 'static' %}
+                              Вопрос <span class="question-number">{{ forloop.counter }}</span>
+                              {% if item.form.fields.answer.required %}
+                                <span class="required-star">*</span>
+                              {% endif %}
+                            {% else %}
+                              Информация
+                            {% endif %}
+                          </h3>
+                          <div class="answer-status badge 
+                            {% if item.question.type.name_slug == 'static' %}
+                              bg-secondary
+                            {% elif item.saved_value %}
+                              bg-success
+                            {% else %}
+                              bg-warning text-dark
+                            {% endif %}"
+                            id="answerStatus{{ item.question.id }}">
+                            {% if item.question.type.name_slug == 'static' %}
+                              <i class="bi bi-info-circle me-1"></i> Информация
+                            {% elif item.saved_value %}
+                              <i class="bi bi-check-circle-fill me-1"></i> Отвечен
+                            {% else %}
+                              <i class="bi bi-circle me-1"></i> Не отвечен
+                            {% endif %}
+                          </div>
+                        </div>
+
+                        <p class="text-secondary mb-4">{{ item.question.get_text }}</p>
+
+                        <div class="field-container">
+                          {% if item.question.type.name_slug == 'static' %}
+                            {# Статический вопрос #}
+                          {% elif item.question.type.name_slug == 'choice' %}
+                            <div class="choice-container">
+                              {% for choice in item.form.answer %}
+                                <div class="form-check mb-2">
+                                  {{ choice.tag }}
+                                  <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+                                </div>
+                              {% endfor %}
+                            </div>
+                          {% elif item.question.type.name_slug == 'ranking' %}
+                            <div class="ranking-wrapper">
+                              {% include 'answers/partials/ranking_field.html' with question=item.question required=item.form.fields.answer.required saved_data=saved_data variants_json=item.variants_json %}
+                              {{ item.form.answer }}
+                            </div>
+                          {% elif item.question.type.name_slug == 'matrix' %}
+                            {% with settings=item.question.get_all_settings %}
+                              {% include 'answers/partials/matrix_field.html' with question=item.question settings=settings form=item.form %}
+                            {% endwith %}
+                          {% elif item.question.type.name_slug == 'numeric' %}
+                            {% with field=item.form.answer %}
+                              {% if field.field.widget.input_type == 'range' %}
+                                <div class="custom-range-wrapper" id="range-wrapper-{{ item.question.id }}">
+                                  <input type="range" name="{{ field.html_name }}" id="{{ field.id_for_label }}" class="form-range" min="{{ field.field.min_value|default:'0' }}" max="{{ field.field.max_value|default:'100' }}" step="{{ field.field.step|default:'1' }}" value="{{ field.value|default:field.field.min_value }}" data-question-id="{{ item.question.id }}" />
+
+                                  {% if item.scale_left_label or item.scale_right_label %}
+                                    <div class="d-flex justify-content-between mb-2">
+                                      <span class="small text-muted">{{ item.scale_left_label|default:'' }}</span>
+                                      <span class="small text-muted">{{ item.scale_right_label|default:'' }}</span>
+                                    </div>
+                                  {% endif %}
+                                  <div class="floating-value" id="value-{{ item.question.id }}">{{ field.value|default:field.field.min_value }}</div>
+                                </div>
+                              {% else %}
+                                {{ field }}
+                              {% endif %}
+                            {% endwith %}
+                          {% elif item.question.type.name_slug == 'file' %}
+                            <div class="file-upload-container" data-question-id="{{ item.question.id }}" data-required="{{ item.form.fields.answer.required|yesno:'true,false' }}">
+                              <input type="file" class="form-control file-input" name="file_{{ item.question.id }}" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.mp4,.mp3" data-question-id="{{ item.question.id }}" />
+                              <div class="file-status mt-2">
+                                <div class="file-info d-none">
+                                  <span class="file-name"></span>
+                                  <button type="button" class="btn btn-sm btn-outline-danger remove-file-btn">Удалить</button>
+                                </div>
+                                <div class="file-progress d-none">
+                                  <div class="progress">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                                  </div>
+                                </div>
+                              </div>
+                              {% if item.attachment %}
+                                <div class="attachment-info mt-3">
+                                  <div class="d-flex align-items-center">
+                                    <i class="bi bi-paperclip me-2 text-primary"></i>
+                                    <span class="fw-medium">{{ item.attachment.file_name }}</span>
+                                  </div>
+                                  <div class="mt-2 d-flex gap-2">
+                                    <a href="{{ item.attachment.view_url }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-eye me-1"></i>Просмотреть</a>
+                                  </div>
+                                </div>
+                              {% endif %}
+                            </div>
+                          {% else %}
+                            {{ item.form.answer }}
+                          {% endif %}
+                        </div>
+
+                        {% if item.attachment and item.question.type.name_slug != 'file' %}
+                          <div class="attachment-info mt-3">
+                            <div class="d-flex align-items-center">
+                              <i class="bi bi-paperclip me-2 text-primary"></i>
+                              <span class="fw-medium">{{ item.attachment.file_name }}</span>
+                            </div>
+                            <div class="mt-2 d-flex gap-2">
+                              <a href="{{ item.attachment.view_url }}" class="btn btn-sm btn-outline-primary" target="_blank"><i class="bi bi-eye me-1"></i>Просмотреть</a>
+                            </div>
+                          </div>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </div>
+                {% endfor %}
+              </div>
+
+              <div class="mt-4 pt-3 border-top text-end">
+                <button type="submit" class="btn btn-primary btn-submit" id="submitBtn"><i class="bi bi-send me-2"></i>Завершить опрос</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="auto-save-indicator" id="autoSaveIndicator">
+    <i class="bi bi-check-circle-fill me-1"></i> Автосохранено
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
+  <script>
+let lastSavedAnswers = {};
+function initStickyProgressBar() {
+    const progressWrapper = document.querySelector('.progress-wrapper');
+    if (!progressWrapper) return;
+    
+    const header = document.querySelector('header') || document.querySelector('.navbar') || document.querySelector('nav');
+    
+    function updateStickyTop() {
+        let headerHeight = 70;
+        
+        if (header) {
+            headerHeight = header.offsetHeight;
+        }
+        
+        const extraOffset = 50;
+        progressWrapper.style.top = (headerHeight + extraOffset) + 'px';
+    }
+    
+    function updateStickyShadow() {
+        const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+        if (scrollTop > 50) {
+            progressWrapper.classList.add('sticky-shadow');
+        } else {
+            progressWrapper.classList.remove('sticky-shadow');
+        }
+    }
+    
+    updateStickyTop();
+    window.addEventListener('resize', updateStickyTop);
+    window.addEventListener('scroll', updateStickyShadow);
+    setTimeout(updateStickyTop, 100);
+    updateStickyShadow();
+}
+
+window.rankingVariantsData = {};
+
+{% for item in question_forms %}
+    {% if item.question.type.name_slug == 'ranking' %}
+        window.rankingVariantsData[{{ item.question.id }}] = {{ item.variants_json|default:'[]'|safe }};
+    {% endif %}
+{% endfor %}
+
+console.log('Ranking variants data loaded:', window.rankingVariantsData);
+
+document.addEventListener('DOMContentLoaded', function() {
+    const formId = {{ form_obj.id }};
+    const formUuid = '{{ form_obj.link }}';
+    const previewMode = {{ preview_mode|default:'false'|lower }};
+    
+    let logicData = {};
+    let autoSaveTimer = null;
+    
+    initializeLastSavedAnswers();
+    initStickyProgressBar();
+    
+    function loadQuestionLogic() {
+        fetch(`/forms/edit/${formId}/logic/preview/`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    logicData = data.logic;
+                    applyInitialVisibility();
+                    updateProgress();
+                }
+            })
+            .catch(error => console.error('Error loading logic:', error));
+    }
+    
+    function hasParentRulesForQuestion(questionId) {
+        for (const [sourceId, rules] of Object.entries(logicData)) {
+            for (const rule of rules) {
+                if (rule.target === questionId) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    
+    function applyInitialVisibility() {
+        document.querySelectorAll('.question-container').forEach(container => {
+            const questionId = parseInt(container.dataset.questionId);
+            const hasParentRules = hasParentRulesForQuestion(questionId);
+            
+            if (!hasParentRules) {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        });
+        updateProgress();
+    }
+    
+    function updateVisibilityBasedOnAnswers() {
+        if (Object.keys(logicData).length === 0) return;
+        
+        const answers = getCurrentAnswers();
+        
+        document.querySelectorAll('.question-container').forEach(container => {
+            const questionId = parseInt(container.dataset.questionId);
+            if (hasParentRulesForQuestion(questionId)) {
+                container.classList.add('hidden');
+            }
+        });
+        
+        for (const [sourceId, rules] of Object.entries(logicData)) {
+            const sourceAnswer = answers[sourceId];
+            if (!sourceAnswer) continue;
+            
+            for (const rule of rules) {
+                if (checkCondition(sourceAnswer, rule.conditions, rule.condition_type)) {
+                    const targetContainer = document.querySelector(`.question-container[data-question-id="${rule.target}"]`);
+                    if (targetContainer) {
+                        targetContainer.classList.remove('hidden');
+                    }
+                }
+            }
+        }
+        
+        updateProgress();
+    }
+    
+    function checkCondition(answer, conditions, conditionType) {
+        if (!conditions || conditions.length === 0) return true;
+        
+        let answerStr = '';
+        if (Array.isArray(answer)) {
+            answerStr = answer.join(',');
+        } else if (typeof answer === 'object') {
+            answerStr = JSON.stringify(answer);
+        } else {
+            answerStr = String(answer);
+        }
+        
+        switch (conditionType) {
+            case 'equals':
+                return conditions.some(cond => answerStr === cond);
+            case 'contains':
+                return conditions.some(cond => answerStr.includes(cond));
+            case 'not_equals':
+                return !conditions.some(cond => answerStr === cond);
+            default:
+                return conditions.some(cond => answerStr === cond);
+        }
+    }
+    
+    function getCurrentAnswers() {
+        const answers = {};
+        
+        document.querySelectorAll('.question-container').forEach(container => {
+            const questionId = parseInt(container.dataset.questionId);
+            const questionType = container.dataset.questionType;
+            
+            if (questionType === 'static') return;
+
+            if (questionType === 'matrix') {
+                if (typeof window.collectMatrixData === 'function') {
+                    const matrixData = window.collectMatrixData(questionId);
+                    if (matrixData && matrixData.length > 0) {
+                        answers[questionId] = matrixData;
+                    }
+                }
+                return;
+            }
+            
+            const value = getQuestionValue(container);
+            if (value !== null && value !== undefined && value !== '') {
+                answers[questionId] = value;
+            }
+        });
+        
+        return answers;
+    }
+    
+    function getQuestionValue(container) {
+      const questionType = container.dataset.questionType;
+      const fieldContainer = container.querySelector('.field-container');
+      if (!fieldContainer) return null;
+      
+      if (questionType === 'static') return null;
+      
+      if (questionType === 'choice') {
+          const radios = fieldContainer.querySelectorAll('input[type="radio"]');
+          if (radios.length > 0) {
+              const checked = fieldContainer.querySelector('input[type="radio"]:checked');
+              return checked ? checked.value : null;
+          } else {
+              const checkboxes = fieldContainer.querySelectorAll('input[type="checkbox"]:checked');
+              return checkboxes.length > 0 ? Array.from(checkboxes).map(cb => cb.value) : null;
+          }
+      }
+      
+      if (questionType === 'ranking') {
+          const hiddenInput = container.querySelector('.ranking-value-input');
+          if (hiddenInput && hiddenInput.value) {
+              try {
+                  return JSON.parse(hiddenInput.value);
+              } catch(e) {
+                  return null;
+              }
+          }
+          return null;
+      }
+      
+      if (questionType === 'matrix') {
+          if (typeof window.collectMatrixData === 'function') {
+              const matrixData = window.collectMatrixData(questionId);
+              return matrixData && matrixData.length > 0 ? matrixData : null;
+          }
+          return null;
+      }
+
+      if (questionType === 'file') {
+          const fileInfo = container.querySelector('.file-info');
+          if (fileInfo && !fileInfo.classList.contains('d-none')) {
+              const fileName = fileInfo.querySelector('.file-name');
+              return fileName ? fileName.textContent : 'file_uploaded';
+          }
+          return null;
+      }
+      
+      const input = fieldContainer.querySelector('input:not([type="hidden"]):not([type="file"]), textarea');
+      if (input && input.value && input.value.trim() !== '') {
+          return input.value;
+      }
+      
+      return null;
+  }
+    
+    function isQuestionAnswered(container) {
+      const questionType = container.dataset.questionType;
+      if (questionType === 'static') return false;
+      
+      if (questionType === 'file') {
+          const fileInfo = container.querySelector('.file-info');
+          if (fileInfo && !fileInfo.classList.contains('d-none')) {
+              return true;
+          }
+          const fileInput = container.querySelector('.file-input');
+          if (fileInput && fileInput.files.length > 0) {
+              return true;
+          }
+          return false;
+      }
+      
+      if (questionType === 'matrix') {
+          const fieldContainer = container.querySelector('.field-container');
+          if (!fieldContainer) return false;
+          
+          const table = fieldContainer.querySelector('table');
+          if (table) {
+              const inputs = table.querySelectorAll('input, select, textarea');
+              for (const input of inputs) {
+                  if (input.type === 'checkbox' && input.checked) return true;
+                  if (input.type === 'radio' && input.checked) return true;
+                  if (input.type !== 'checkbox' && input.type !== 'radio' && input.value && input.value.trim() !== '') return true;
+              }
+          }
+          return false;
+      }
+      
+      const value = getQuestionValue(container);
+      return value !== null && value !== undefined && value !== '';
+}
+    
+    function setupAutoSave() {
+    document.querySelectorAll('.question-container input, .question-container textarea, .question-container select')
+        .forEach(input => {
+            input.addEventListener('change', () => onFieldChange());
+            input.addEventListener('input', () => onFieldChange());
+            if (input.type === 'number') {
+                input.addEventListener('blur', () => onFieldChange());
+            }
+        });
+    
+    document.querySelectorAll('.file-input').forEach(input => {
+        input.addEventListener('change', function(e) {
+            const questionId = this.dataset.questionId;
+            const container = this.closest('.question-container');
+            const file = this.files[0];
+            
+            if (!file) return;
+            
+            const progressDiv = container.querySelector('.file-progress');
+            const progressBar = progressDiv.querySelector('.progress-bar');
+            progressDiv.classList.remove('d-none');
+            progressBar.style.width = '0%';
+            
+            uploadFile(questionId, file, container);
+        });
+    });
+    
+    document.querySelectorAll('.remove-file-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const container = this.closest('.file-upload-container');
+            const questionId = container.dataset.questionId;
+            const input = container.querySelector('.file-input');
+            const fileInfo = container.querySelector('.file-info');
+            
+            input.value = '';
+            fileInfo.classList.add('d-none');
+            
+            clearAnswer(questionId);
+        });
+    });
+    
+    document.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            scheduleAutoSave();
+            setTimeout(() => updateVisibilityBasedOnAnswers(), 50);
+        });
+    });
+    
+    const observer = new MutationObserver(() => scheduleAutoSave());
+    document.querySelectorAll('.ranking-list, .matrix-container').forEach(el => {
+        observer.observe(el, { childList: true, subtree: true, characterData: true });
+    });
+}
+
+async function uploadFile(questionId, file, container) {
+    const formUuid = '{{ form_obj.link }}';
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    const formData = new FormData();
+    formData.append('question_id', questionId);
+    formData.append('file', file);
+    
+    try {
+        const response = await fetch(`/answers/api/survey/${formUuid}/upload/`, {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        });
+        
+        const data = await response.json();
+        
+        const progressDiv = container.querySelector('.file-progress');
+        progressDiv.classList.add('d-none');
+        
+        if (data.success) {
+            const fileInfo = container.querySelector('.file-info');
+            const fileName = fileInfo.querySelector('.file-name');
+            fileName.textContent = file.name;
+            fileInfo.classList.remove('d-none');
+            
+            updateAnswerStatus();
+            
+            lastSavedAnswers[questionId] = { file: file.name };
+            
+            showToast('Файл загружен', 'success');
+        } else {
+            showToast(data.error || 'Ошибка загрузки файла', 'danger');
+            container.querySelector('.file-input').value = '';
+        }
+    } catch (error) {
+        console.error('Upload error:', error);
+        showToast('Ошибка загрузки файла', 'danger');
+        const progressDiv = container.querySelector('.file-progress');
+        progressDiv.classList.add('d-none');
+        container.querySelector('.file-input').value = '';
+    }
+}
+
+async function clearAnswer(questionId) {
+    const formUuid = '{{ form_obj.link }}';
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    try {
+        const response = await fetch(`/answers/api/survey/${formUuid}/clear/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ question_id: questionId })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            delete lastSavedAnswers[questionId];
+            updateAnswerStatus();
+            showToast('Ответ очищен', 'info');
+        }
+    } catch (error) {
+        console.error('Clear error:', error);
+    }
+}
+   
+    function onFieldChange() {
+        scheduleAutoSave();
+        updateAnswerStatus();
+        setTimeout(() => updateVisibilityBasedOnAnswers(), 50);
+    }
+    
+    function scheduleAutoSave() {
+        if (autoSaveTimer) clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(() => autoSaveAll(), 1000);
+    }
+    
+    async function autoSaveAll() {
+    const currentAnswers = getCurrentAnswers();
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+    
+    const changedAnswers = {};
+    for (const [qId, value] of Object.entries(currentAnswers)) {
+        const lastValue = lastSavedAnswers[qId];
+        
+        if (JSON.stringify(lastValue) !== JSON.stringify(value)) {
+            changedAnswers[qId] = value;
+        }
+    }
+    
+    if (Object.keys(changedAnswers).length === 0) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`/answers/api/survey/${formUuid}/save-all/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ answers: changedAnswers })
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            for (const [qId, value] of Object.entries(changedAnswers)) {
+                lastSavedAnswers[qId] = value;
+            }
+            showAutoSaveIndicator();
+        }
+    } catch (error) {
+        console.error('Auto-save error:', error);
+    }
+}
+
+function initializeLastSavedAnswers() {
+    const savedAnswers = {{ saved_data|safe }} || {};
+    for (const [qId, value] of Object.entries(savedAnswers)) {
+        lastSavedAnswers[qId] = value;
+    }
+}
+
+    function showAutoSaveIndicator() {
+        const indicator = document.getElementById('autoSaveIndicator');
+        indicator.classList.add('show');
+        setTimeout(() => {
+            indicator.classList.remove('show');
+        }, 2000);
+    }
+    
+    function updateAnswerStatus() {
+        document.querySelectorAll('.question-container').forEach(container => {
+            const questionType = container.dataset.questionType;
+            if (questionType === 'static') return;
+            
+            const questionId = container.dataset.questionId;
+            const isAnswered = isQuestionAnswered(container);
+            const statusDiv = document.getElementById(`answerStatus${questionId}`);
+            
+            if (statusDiv) {
+                if (isAnswered) {
+                    statusDiv.className = 'answer-status badge bg-success';
+                    statusDiv.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Отвечен';
+                } else {
+                    statusDiv.className = 'answer-status badge bg-warning text-dark';
+                    statusDiv.innerHTML = '<i class="bi bi-circle me-1"></i> Не отвечен';
+                }
+            }
+        });
+        updateProgress();
+    }
+    
+    function updateProgress() {
+        const visibleQuestions = document.querySelectorAll('.question-container:not(.hidden)');
+        
+        let answeredCount = 0;
+        let totalNormalQuestions = 0;
+        
+        visibleQuestions.forEach(container => {
+            const questionType = container.dataset.questionType;
+            if (questionType !== 'static') {
+                totalNormalQuestions++;
+                if (isQuestionAnswered(container)) {
+                    answeredCount++;
+                }
+            }
+        });
+        
+        const percent = totalNormalQuestions > 0 ? Math.round((answeredCount / totalNormalQuestions) * 100) : 0;
+        
+        const progressBar = document.getElementById('progressBar');
+        const progressPercent = document.getElementById('progressPercent');
+        
+        if (progressBar) progressBar.style.width = `${percent}%`;
+        if (progressPercent) progressPercent.textContent = `${percent}%`;
+        
+        let visibleIndex = 1;
+        document.querySelectorAll('.question-container:not(.hidden)').forEach(container => {
+            const numberSpan = container.querySelector('.question-number');
+            if (numberSpan && container.dataset.questionType !== 'static') {
+                numberSpan.textContent = visibleIndex;
+                visibleIndex++;
+            }
+        });
+    }
+    
+    function checkRequiredQuestions() {
+        const visibleQuestions = document.querySelectorAll('.question-container:not(.hidden)');
+        let allRequiredAnswered = true;
+        
+        visibleQuestions.forEach(container => {
+            const questionType = container.dataset.questionType;
+            if (questionType === 'static') return;
+            
+            const isRequired = container.dataset.required === 'true';
+            if (!isRequired) return;
+            
+            const isAnswered = isQuestionAnswered(container);
+            if (!isAnswered) {
+                allRequiredAnswered = false;
+                container.style.border = '2px solid #dc3545';
+                container.style.borderRadius = '8px';
+            } else {
+                container.style.border = '';
+            }
+        });
+        
+        return allRequiredAnswered;
+    }
+    
+function shuffleArray(array) {
+    const shuffled = [...array];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+}
+
+    function initRangeSliders() {
+        document.querySelectorAll('.form-range').forEach(function(range) {
+            const wrapper = range.closest('.custom-range-wrapper');
+            const questionId = range.dataset.questionId;
+            const valueDisplay = document.getElementById('value-' + questionId);
+            if (!valueDisplay) return;
+            
+            function updateValuePosition() {
+                const min = parseFloat(range.min) || 0;
+                const max = parseFloat(range.max) || 100;
+                const val = parseFloat(range.value) || min;
+                valueDisplay.textContent = val;
+                
+                const percent = ((val - min) / (max - min)) * 100;
+                const wrapperWidth = wrapper.offsetWidth;
+                let left = (percent / 100) * wrapperWidth;
+                left = Math.max(20, Math.min(wrapperWidth - 20, left));
+                valueDisplay.style.left = left + 'px';
+            }
+            
+            range.addEventListener('input', updateValuePosition);
+            updateValuePosition();
+        });
+    }
+    
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    function showToast(message, type = 'info') {
+        let container = document.getElementById('toastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toastContainer';
+            container.className = 'toast-container position-fixed top-0 end-0 p-3';
+            container.style.zIndex = '9999';
+            document.body.appendChild(container);
+        }
+        
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-bg-${type} border-0`;
+        toast.setAttribute('role', 'alert');
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        container.appendChild(toast);
+        const bsToast = new bootstrap.Toast(toast, { autohide: true, delay: 3000 });
+        bsToast.show();
+        toast.addEventListener('hidden.bs.toast', () => toast.remove());
+    }
+    
+    function setupFormSubmit() {
+      const form = document.getElementById('surveyForm');
+      const submitBtn = document.getElementById('submitBtn');
+      
+      if (!form || !submitBtn) return;
+      
+      submitBtn.addEventListener('click', async function(e) {
+          e.preventDefault();
+          
+          const numericInputs = document.querySelectorAll('input[type="number"]');
+          let hasNumericError = false;
+          
+          numericInputs.forEach(input => {
+              const container = input.closest('.question-container');
+              if (!container) return;
+              
+              const questionId = container.dataset.questionId;
+              const min = input.min !== '' ? parseFloat(input.min) : null;
+              const max = input.max !== '' ? parseFloat(input.max) : null;
+              const step = input.step !== '' ? parseFloat(input.step) : null;
+              const value = input.value !== '' ? parseFloat(input.value) : null;
+              
+              if (value === null || isNaN(value)) {
+                  if (container.dataset.required === 'true') {
+                      hasNumericError = true;
+                      showToast('Пожалуйста, заполните все обязательные числовые поля', 'danger');
+                  }
+                  return;
+              }
+              
+              if (step === 1 && value !== Math.floor(value)) {
+                  hasNumericError = true;
+                  showToast('Число должно быть целым', 'danger');
+                  input.focus();
+                  input.classList.add('is-invalid');
+                  return;
+              }
+              
+              if (min !== null && value < min) {
+                  const maxDisplay = max !== null ? max : '∞';
+                  hasNumericError = true;
+                  showToast(`Число должно находиться в диапазоне [${min}, ${maxDisplay}]`, 'danger');
+                  input.focus();
+                  input.classList.add('is-invalid');
+                  return;
+              }
+              
+              if (max !== null && value > max) {
+                  const minDisplay = min !== null ? min : '-∞';
+                  hasNumericError = true;
+                  showToast(`Число должно находиться в диапазоне [${minDisplay}, ${max}]`, 'danger');
+                  input.focus();
+                  input.classList.add('is-invalid');
+                  return;
+              }
+              
+              input.classList.remove('is-invalid');
+          });
+          
+          if (hasNumericError) {
+              return;
+          }
+          
+          const allRequiredAnswered = checkRequiredQuestions();
+          
+          if (!allRequiredAnswered) {
+              showToast('Пожалуйста, ответьте на все обязательные вопросы', 'danger');
+              const firstUnanswered = document.querySelector('.question-container:not(.hidden)[data-required="true"]');
+              if (firstUnanswered) {
+                  firstUnanswered.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }
+              return;
+          }
+          
+          submitBtn.disabled = true;
+          submitBtn.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Сохранение...';
+          
+          const answers = getCurrentAnswers();
+          const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+          
+          try {
+              const response = await fetch(`/answers/api/survey/${formUuid}/save-all/`, {
+                  method: 'POST',
+                  headers: {
+                      'Content-Type': 'application/json',
+                      'X-CSRFToken': csrfToken
+                  },
+                  body: JSON.stringify({ answers: answers })
+              });
+              
+              const data = await response.json();
+              
+              if (data.success) {
+                  form.submit();
+              } else {
+                  showToast('Ошибка сохранения ответов', 'danger');
+                  submitBtn.disabled = false;
+                  submitBtn.innerHTML = '<i class="bi bi-send me-2"></i>Завершить опрос';
+              }
+          } catch (error) {
+              console.error('Submit error:', error);
+              showToast('Ошибка соединения. Попробуйте еще раз.', 'danger');
+              submitBtn.disabled = false;
+              submitBtn.innerHTML = '<i class="bi bi-send me-2"></i>Завершить опрос';
+          }
+      });
+}
+    
+    if (!previewMode) {
+        loadQuestionLogic();
+        setupAutoSave();
+    }
+    
+    initRangeSliders();
+    setupFormSubmit();
+    updateProgress();
+    
+    {% if saved_data %}
+    const savedAnswers = {{ saved_data|safe }};
+    setTimeout(() => {
+        for (let qId in savedAnswers) {
+            if (savedAnswers[qId]) {
+                const statusDiv = document.getElementById(`answerStatus${qId}`);
+                if (statusDiv) {
+                    statusDiv.className = 'answer-status badge bg-success';
+                    statusDiv.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Отвечен';
+                }
+            }
+        }
+        updateProgress();
+    }, 100);
+    {% endif %}
+});
+
+window.escapeHtml = function(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+};
+
+window.savedMatrixData = {{ saved_data|safe }};
+
+document.querySelectorAll('input[type="number"]').forEach(input => {
+    const container = input.closest('.question-container');
+    if (!container) return;
+    
+    const min = input.min !== '' ? parseFloat(input.min) : null;
+    const max = input.max !== '' ? parseFloat(input.max) : null;
+    const step = input.step !== '' ? parseFloat(input.step) : null;
+    
+    input.addEventListener('blur', function() {
+        const value = this.value !== '' ? parseFloat(this.value) : null;
+        
+        if (value === null || isNaN(value)) {
+            if (container.dataset.required === 'true') {
+                this.classList.add('is-invalid');
+            }
+            return;
+        }
+        
+        this.classList.remove('is-invalid');
+        
+        if (step === 1 && value !== Math.floor(value)) {
+            showToast('Число должно быть целым', 'danger');
+            this.classList.add('is-invalid');
+            return;
+        }
+        
+        if (min !== null && value < min) {
+            const maxDisplay = max !== null ? max : '∞';
+            showToast(`Число должно находиться в диапазоне [${min}, ${maxDisplay}]`, 'danger');
+            this.classList.add('is-invalid');
+            return;
+        }
+        
+        if (max !== null && value > max) {
+            const minDisplay = min !== null ? min : '-∞';
+            showToast(`Число должно находиться в диапазоне [${minDisplay}, ${max}]`, 'danger');
+            this.classList.add('is-invalid');
+            return;
+        }
+    });
+    
+    input.addEventListener('input', function() {
+        this.classList.remove('is-invalid');
+    });
+});
+</script>
+{% endblock %}

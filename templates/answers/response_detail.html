@@ -1,0 +1,337 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .format-card {
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border: 2px solid transparent;
+    }
+    .format-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1);
+    }
+    .format-card.selected {
+        border-color: #0d6efd;
+        background-color: #f8f9fa;
+    }
+    .format-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+    }
+    .answer-card {
+        border-left: 4px solid #0d6efd;
+        transition: all 0.2s ease;
+    }
+    .answer-card:hover {
+        background-color: #f8f9fa;
+    }
+    .question-type-badge {
+        font-size: 0.7rem;
+        padding: 0.25rem 0.5rem;
+    }
+    .json-viewer {
+        background: #1e1e1e;
+        color: #d4d4d4;
+        padding: 15px;
+        border-radius: 8px;
+        font-family: 'Monaco', 'Menlo', monospace;
+        font-size: 12px;
+        overflow-x: auto;
+        max-height: 300px;
+    }
+    .tab-content {
+        padding-top: 20px;
+    }
+    pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="mb-4">
+        <a href="{% url 'answers:my_responses' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Назад к списку ответов
+        </a>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h1 class="h2 mb-2">{{ form_obj.title }}</h1>
+            <p class="text-muted mb-0">
+                <i class="bi bi-calendar me-1"></i>
+                Пройден: {{ attempt.date_created|date:"d.m.Y H:i:s" }}
+            </p>
+            <p class="text-muted small mb-0">
+                <i class="bi bi-files me-1"></i>
+                Всего ответов: {{ total_answers }}
+            </p>
+        </div>
+        <div class="dropdown">
+            <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-download me-1"></i>Экспорт
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow">
+                {% for format in export_formats %}
+                <li>
+                    <a class="dropdown-item" href="{% url 'answers:export_response' attempt.id format.value %}">
+                        <i class="{{ format.icon }} me-2"></i>
+                        {{ format.label }}
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <h6 class="card-title mb-3">
+                <i class="bi bi-eye me-2"></i>Формат просмотра ответов
+            </h6>
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <div class="format-card card text-center p-3 selected" data-format="cards">
+                        <div class="format-icon">
+                            <i class="bi bi-grid-3x3-gap-fill"></i>
+                        </div>
+                        <div class="fw-bold">Карточки</div>
+                        <small class="text-muted">Удобный просмотр по вопросам</small>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="format-card card text-center p-3" data-format="table">
+                        <div class="format-icon">
+                            <i class="bi bi-table"></i>
+                        </div>
+                        <div class="fw-bold">Таблица</div>
+                        <small class="text-muted">Компактное представление</small>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="format-card card text-center p-3" data-format="json">
+                        <div class="format-icon">
+                            <i class="bi bi-braces"></i>
+                        </div>
+                        <div class="fw-bold">JSON</div>
+                        <small class="text-muted">Структурированные данные</small>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="format-card card text-center p-3" data-format="print">
+                        <div class="format-icon">
+                            <i class="bi bi-printer"></i>
+                        </div>
+                        <div class="fw-bold">Версия для печати</div>
+                        <small class="text-muted">Оптимизировано для печати</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Формат: Карточки -->
+    <div id="format-cards" class="format-content">
+        <div class="row">
+            {% for answer in answers_data %}
+            <div class="col-12 mb-3">
+                <div class="card answer-card border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <span class="badge bg-primary me-2">Вопрос {{ answer.question_order }}</span>
+                                <span class="badge bg-secondary question-type-badge">{{ answer.question_type_display }}</span>
+                            </div>
+                            <small class="text-muted">ID: {{ answer.id }}</small>
+                        </div>
+                        <h6 class="card-title mb-3">{{ answer.question_text }}</h6>
+                        
+                        {% if answer.question_type == 'file' and answer.formatted_value is not list %}
+                            <div class="alert alert-secondary">
+                                <i class="bi bi-info-circle me-2"></i>{{ answer.formatted_value }}
+                            </div>
+                        {% elif answer.question_type == 'file' %}
+                            <div class="list-group">
+                                {% for file in answer.formatted_value %}
+                                <a href="{% url 'answers:download_answer_file' answer.id file.file_index %}" 
+                                   class="list-group-item list-group-item-action" target="_blank">
+                                    <i class="bi bi-paperclip me-2"></i>
+                                    {{ file.name }}
+                                    <small class="text-muted">({{ file.size|filesizeformat }})</small>
+                                    <i class="bi bi-download float-end"></i>
+                                </a>
+                                {% endfor %}
+                            </div>
+                        {% elif answer.question_type == 'matrix' %}
+                            <div class="bg-light p-3 rounded">
+                                <pre class="mb-0">{{ answer.formatted_value }}</pre>
+                            </div>
+                        {% else %}
+                            <div class="bg-light p-3 rounded">
+                                {{ answer.formatted_value|linebreaks }}
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Формат: Таблица -->
+    <div id="format-table" class="format-content" style="display: none;">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 80px;">№</th>
+                                <th style="width: 200px;">Тип</th>
+                                <th>Вопрос</th>
+                                <th>Ответ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for answer in answers_data %}
+                            <tr>
+                                <td class="align-middle">{{ answer.question_order }}</td>
+                                <td class="align-middle">
+                                    <span class="badge bg-secondary">{{ answer.question_type_display }}</span>
+                                </td>
+                                <td class="align-middle">{{ answer.question_text|truncatechars:60 }}</td>
+                                <td class="align-middle">
+                                    {% if answer.question_type == 'file' %}
+                                        {% if answer.formatted_value is not list %}
+                                            {{ answer.formatted_value }}
+                                        {% else %}
+                                            {% for file in answer.formatted_value %}
+                                                <a href="{% url 'answers:download_answer_file' answer.id file.file_index %}" target="_blank">
+                                                    {{ file.name }}
+                                                </a>{% if not forloop.last %}, {% endif %}
+                                            {% endfor %}
+                                        {% endif %}
+                                    {% else %}
+                                        {{ answer.formatted_value|truncatechars:100 }}
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Формат: JSON -->
+    <div id="format-json" class="format-content" style="display: none;">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white">
+                <button class="btn btn-sm btn-outline-secondary" onclick="copyJSON()">
+                    <i class="bi bi-copy me-1"></i>Копировать JSON
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <div class="json-viewer">
+                    <pre id="jsonData">{{ answers_data|json_script:"answersData" }}</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Формат: Версия для печати -->
+    <div id="format-print" class="format-content" style="display: none;">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <i class="bi bi-info-circle me-2"></i>
+                    Для печати используйте сочетание клавиш <kbd>Ctrl+P</kbd> или <kbd>Cmd+P</kbd>
+                </div>
+                <button class="btn btn-primary" onclick="window.print()">
+                    <i class="bi bi-printer me-2"></i>Печать
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style media="print">
+    .btn, .dropdown, .format-card, .alert-info, .format-card, .card-header .btn {
+        display: none !important;
+    }
+    .format-content {
+        display: block !important;
+    }
+    .answer-card {
+        page-break-inside: avoid;
+        border: 1px solid #ddd;
+        margin-bottom: 20px;
+    }
+    body {
+        padding: 20px;
+    }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const formatCards = document.querySelectorAll('.format-card');
+    const formatContents = {
+        cards: document.getElementById('format-cards'),
+        table: document.getElementById('format-table'),
+        json: document.getElementById('format-json'),
+        print: document.getElementById('format-print')
+    };
+    
+    function switchFormat(format) {
+        Object.values(formatContents).forEach(content => {
+            if (content) content.style.display = 'none';
+        });
+        
+        if (formatContents[format]) {
+            formatContents[format].style.display = 'block';
+        }
+        
+        formatCards.forEach(card => {
+            card.classList.remove('selected');
+            if (card.getAttribute('data-format') === format) {
+                card.classList.add('selected');
+            }
+        });
+        
+        localStorage.setItem('selectedResponseFormat', format);
+    }
+    
+    formatCards.forEach(card => {
+        card.addEventListener('click', () => {
+            const format = card.getAttribute('data-format');
+            switchFormat(format);
+        });
+    });
+    
+    const savedFormat = localStorage.getItem('selectedResponseFormat');
+    if (savedFormat && formatContents[savedFormat]) {
+        switchFormat(savedFormat);
+    }
+});
+
+function copyJSON() {
+    const jsonData = {{ answers_data|safe }};
+    navigator.clipboard.writeText(JSON.stringify(jsonData, null, 2)).then(() => {
+        const btn = event.target;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="bi bi-check me-1"></i>Скопировано!';
+        setTimeout(() => {
+            btn.innerHTML = originalText;
+        }, 2000);
+    });
+}
+</script>
+{% endblock %}

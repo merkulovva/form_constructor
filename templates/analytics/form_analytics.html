@@ -1,0 +1,1450 @@
+{% extends 'base.html' %}
+{% load analytics_tags %}
+{% load static %}
+
+{% block title %}
+    {{ page_title }} - Мастерская Форм
+{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'css/form_analytics.css' %}">
+{% endblock %}
+
+{% block content %}
+    <div class="container-fluid px-4" data-form-id="{{ form_obj.id }}">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="d-flex align-items-center">
+                <a href="{% url 'analytics:my_analytics' %}" class="btn btn-outline-secondary btn-sm me-3">
+                    <i class="bi bi-arrow-left"></i>
+                </a>
+                <div>
+                    <h1 class="h3 mb-0">{{ form_obj.title }}</h1>
+                    <p class="text-muted mb-0 small">Аналитика опроса</p>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{% url 'analytics:export_analytics' form_obj.id %}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-download me-1"></i>JSON
+                </a>
+                <a href="{% url 'analytics:export_analytics_csv' form_obj.id %}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV
+                </a>
+                <a href="{% url 'forms:edit_form' form_obj.id %}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-pencil me-1"></i>Редактировать
+                </a>
+            </div>
+        </div>
+
+        <ul class="nav nav-pills mb-4" id="analyticsTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="basic-tab" data-bs-toggle="pill"
+                        data-bs-target="#basic" type="button" role="tab">
+                    <i class="bi bi-speedometer2 me-1"></i>Базовые метрики
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="descriptive-tab" data-bs-toggle="pill"
+                        data-bs-target="#descriptive" type="button" role="tab">
+                    <i class="bi bi-bar-chart me-1"></i>Описательная аналитика
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="diagnostic-tab" data-bs-toggle="pill"
+                        data-bs-target="#diagnostic" type="button" role="tab">
+                    <i class="bi bi-diagram-3 me-1"></i>Диагностическая аналитика
+                </button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="sentiment-tab" data-bs-toggle="pill"
+                        data-bs-target="#sentiment" type="button" role="tab">
+                    <i class="bi bi-emoji-smile me-1"></i>Сентимент-анализ
+                </button>
+            </li>
+        </ul>
+
+        <div class="tab-content" id="analyticsTabsContent">
+
+            <div class="tab-pane fade show active" id="basic" role="tabpanel">
+                <div class="row g-4 mb-4">
+                    <div class="col-md-3">
+                        <div class="card analytics-card h-100 border-0 shadow-sm">
+                            <div class="card-body text-center p-4">
+                                <div class="metric-value text-primary">
+                                    {{ analytics.basic_metrics.total_respondents }}
+                                </div>
+                                <div class="metric-label mt-2">Всего респондентов</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="card analytics-card h-100 border-0 shadow-sm">
+                            <div class="card-body text-center p-4">
+                                <div class="metric-value text-success">
+                                    {{ analytics.basic_metrics.completed_respondents }}
+                                </div>
+                                <div class="metric-label mt-2">Завершили опрос</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="card analytics-card h-100 border-0 shadow-sm">
+                            <div class="card-body text-center p-4">
+                                <div class="metric-value text-info">
+                                    {{ analytics.basic_metrics.completion_rate }}%
+                                </div>
+                                <div class="metric-label mt-2">Процент завершения</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="card analytics-card h-100 border-0 shadow-sm">
+                            <div class="card-body text-center p-4">
+                                <div class="metric-value text-warning">
+                                    {{ analytics.basic_metrics.avg_time_formatted|default:"Н/Д" }}
+                                </div>
+                                <div class="metric-label mt-2">Среднее время прохождения</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-4">
+                            <i class="bi bi-info-circle me-2"></i>Общая информация
+                        </h5>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <table class="table table-sm">
+                                    <tbody>
+                                        <tr>
+                                            <td class="text-muted">Дата создания опроса:</td>
+                                            <td>{{ form_obj.date_created|date:"d.m.Y H:i" }}</td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Дата окончания:</td>
+                                            <td>
+                                                {% if form_obj.date_end %}
+                                                    {{ form_obj.date_end|date:"d.m.Y H:i" }}
+                                                {% else %}
+                                                    <span class="text-muted">Бессрочный</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Статус:</td>
+                                            <td>
+                                                {% if form_obj.is_published %}
+                                                    <span class="badge bg-primary">Опубликован</span>
+                                                {% else %}
+                                                    <span class="badge bg-secondary">Черновик</span>
+                                                {% endif %}
+                                                {% if form_obj.is_active %}
+                                                    <span class="badge bg-success">Активен</span>
+                                                {% else %}
+                                                    <span class="badge bg-warning">Истёк срок</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <table class="table table-sm">
+                                    <tbody>
+                                        <tr>
+                                            <td class="text-muted">Первый ответ:</td>
+                                            <td>
+                                                {% if analytics.basic_metrics.first_answer_date %}
+                                                    {{ analytics.basic_metrics.first_answer_date|date:"d.m.Y H:i" }}
+                                                {% else %}
+                                                    <span class="text-muted">—</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Последний ответ:</td>
+                                            <td>
+                                                {% if analytics.basic_metrics.last_answer_date %}
+                                                    {{ analytics.basic_metrics.last_answer_date|date:"d.m.Y H:i" }}
+                                                {% else %}
+                                                    <span class="text-muted">—</span>
+                                                {% endif %}
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td class="text-muted">Количество вопросов:</td>
+                                            <td>{{ analytics.descriptive_metrics.total_questions }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="descriptive" role="tabpanel">
+                <div class="card border-0 shadow-sm mb-4">
+                    <div class="card-body p-3">
+                        <div class="row align-items-center g-3">
+                            <div class="col-md-5">
+                                <label class="form-label small fw-bold mb-1">
+                                    <i class="bi bi-person me-1"></i>Респондент
+                                </label>
+                                <select id="respondentSelect" class="form-select">
+                                    <option value="all">-- Все респонденты (общая аналитика) --</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold mb-1">
+                                    <i class="bi bi-list-check me-1"></i>Попытка
+                                </label>
+                                <select id="attemptSelect" class="form-select" disabled>
+                                    <option value="all">-- Все попытки респондента --</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-bold mb-1">&nbsp;</label>
+                                <button id="clearRespondentFilter" class="btn btn-outline-secondary btn-sm w-100" disabled>
+                                    <i class="bi bi-eraser me-1"></i>Сбросить фильтр
+                                </button>
+                            </div>
+                        </div>
+                        <div class="row mt-2">
+                            <div class="col-12">
+                                <small class="text-muted">
+                                    <i class="bi bi-info-circle"></i>
+                                    Выберите респондента, чтобы увидеть его ответы.
+                                    Если у респондента несколько попыток, вы можете выбрать конкретную.
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="descriptiveQuestionsContainer">
+                    {% if analytics.descriptive_metrics.questions %}
+                        {% for question in analytics.descriptive_metrics.questions %}
+                            <div class="card question-card border-0 shadow-sm mb-4"
+                                 data-question-id="{{ question.id }}">
+                                <div class="card-header bg-white py-3">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <span class="badge bg-light text-dark me-2">
+                                                Вопрос {{ question.order }}
+                                            </span>
+                                            <span class="badge bg-info">{{ question.type_display }}</span>
+                                        </div>
+                                        <span class="text-muted small">{{ question.total_answers }} ответов</span>
+                                    </div>
+                                </div>
+                                <div class="card-body">
+                                    <h5 class="mb-4">{{ question.text|default:"Вопрос без текста" }}</h5>
+
+                                    {% if question.analysis %}
+                                        {% if question.type == 'text' %}
+                                            <div class="row">
+                                                <div class="col-md-4">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h4 mb-1">{{ question.analysis.avg_length }}</div>
+                                                        <small class="text-muted">Средняя длина ответа</small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h4 mb-1">{{ question.analysis.min_length }}</div>
+                                                        <small class="text-muted">Мин. длина</small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h4 mb-1">{{ question.analysis.max_length }}</div>
+                                                        <small class="text-muted">Макс. длина</small>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {% if question.analysis.texts %}
+                                                <div class="mt-4">
+                                                    <h6 class="text-muted">Примеры ответов:</h6>
+                                                    <ul class="list-group list-group-flush">
+                                                        {% for text in question.analysis.texts|slice:":5" %}
+                                                            <li class="list-group-item px-0">
+                                                                {{ text|truncatechars:200 }}
+                                                            </li>
+                                                        {% endfor %}
+                                                    </ul>
+                                                </div>
+                                            {% endif %}
+
+                                        {% elif question.type == 'choice' %}
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <canvas id="chart-choice-{{ question.id }}"></canvas>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <table class="table table-sm">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Вариант</th>
+                                                                <th class="text-center">Кол-во</th>
+                                                                <th class="text-center">%</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% for item in question.analysis.distribution %}
+                                                                <tr {% if item.unexpected %}class="table-warning"{% endif %}>
+                                                                    <td>{{ item.text }}</td>
+                                                                    <td class="text-center">{{ item.count }}</td>
+                                                                    <td class="text-center">{{ item.percentage }}%</td>
+                                                                </tr>
+                                                            {% endfor %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+
+                                        {% elif question.type == 'numeric' %}
+                                            <div class="row mb-4">
+                                                <div class="col-md-2">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h5 mb-1">{{ question.analysis.avg|default:"—" }}</div>
+                                                        <small class="text-muted">Среднее</small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h5 mb-1">{{ question.analysis.median|default:"—" }}</div>
+                                                        <small class="text-muted">Медиана</small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h5 mb-1">
+                                                            {% if question.analysis.modes %}
+                                                                {% if question.analysis.modes|length == 1 %}
+                                                                    {{ question.analysis.modes.0 }}
+                                                                {% else %}
+                                                                    <span class="small">
+                                                                        {% for mode in question.analysis.modes %}
+                                                                            {{ mode }}{% if not forloop.last %}, {% endif %}
+                                                                        {% endfor %}
+                                                                    </span>
+                                                                {% endif %}
+                                                                <span class="badge bg-primary rounded-pill ms-1" style="font-size: 0.6rem;">
+                                                                    ×{{ question.analysis.mode_count }}
+                                                                </span>
+                                                            {% else %}
+                                                                <span class="text-muted">—</span>
+                                                            {% endif %}
+                                                        </div>
+                                                        <small class="text-muted">
+                                                            Мода
+                                                            {% if question.analysis.modes|length > 1 %}
+                                                                ({{ question.analysis.modes|length }} моды)
+                                                            {% elif question.analysis.mode_count > 1 %}
+                                                                ({{ question.analysis.mode_count }} повторений)
+                                                            {% endif %}
+                                                        </small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h5 mb-1">{{ question.analysis.min|default:"—" }}</div>
+                                                        <small class="text-muted">Минимум</small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h5 mb-1">{{ question.analysis.max|default:"—" }}</div>
+                                                        <small class="text-muted">Максимум</small>
+                                                    </div>
+                                                </div>
+                                                {% if question.analysis.std %}
+                                                    <div class="col-md-2">
+                                                        <div class="border rounded p-3 text-center">
+                                                            <div class="h5 mb-1">{{ question.analysis.std }}</div>
+                                                            <small class="text-muted">Ст. отклонение</small>
+                                                        </div>
+                                                    </div>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="btn-group btn-group-sm mb-3 w-100 flex-wrap"
+                                                 role="group">
+                                                <button type="button"
+                                                        class="btn btn-outline-primary chart-type-btn"
+                                                        data-question-id="{{ question.id }}"
+                                                        data-type="histogram">
+                                                    <i class="bi bi-bar-chart"></i> Столбчатая
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-outline-primary chart-type-btn"
+                                                        data-question-id="{{ question.id }}"
+                                                        data-type="line">
+                                                    <i class="bi bi-graph-up"></i> Линейная
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-outline-primary chart-type-btn"
+                                                        data-question-id="{{ question.id }}"
+                                                        data-type="scatter">
+                                                    <i class="bi bi-diagram-3"></i> Точечная
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-outline-primary chart-type-btn"
+                                                        data-question-id="{{ question.id }}"
+                                                        data-type="horizontalBar">
+                                                    <i class="bi bi-bar-chart-steps"></i> Линейчатая
+                                                </button>
+                                            </div>
+
+                                            <div class="chart-container" style="height: 300px;">
+                                                <canvas id="chart-numeric-{{ question.id }}"></canvas>
+                                            </div>
+
+                                            <script id="numeric-values-raw-{{ question.id }}" type="application/json">
+                                                [{% for val in question.analysis.values %}{{ val }}{% if not forloop.last %},{% endif %}{% endfor %}]
+                                            </script>
+
+                                            {% if question.analysis.histogram %}
+                                                <script id="numeric-hist-{{ question.id }}" type="application/json">
+                                                    [
+                                                        {% for item in question.analysis.histogram %}
+                                                            {"range": "{{ item.range }}", "count": {{ item.count }}}{% if not forloop.last %},{% endif %}
+                                                        {% endfor %}
+                                                    ]
+                                                </script>
+                                            {% endif %}
+
+                                        {% elif question.type == 'datetime' %}
+                                            <div class="row">
+                                                <div class="col-md-12">
+                                                    <div class="row mb-3">
+                                                        <div class="col-md-3">
+                                                            <div class="border rounded p-3 text-center">
+                                                                <div class="h4 mb-1">{{ question.analysis.total|default:"0" }}</div>
+                                                                <small class="text-muted">Всего ответов</small>
+                                                            </div>
+                                                        </div>
+                                                        {% if question.analysis.min %}
+                                                            <div class="col-md-3">
+                                                                <div class="border rounded p-3 text-center">
+                                                                    <div class="h6 mb-1 datetime-value"
+                                                                        data-datetime="{{ question.analysis.min }}"
+                                                                        data-view-type="{{ question.analysis.view_type|default:'1' }}">
+                                                                        {{ question.analysis.min }}
+                                                                    </div>
+                                                                    <small class="text-muted">Минимум</small>
+                                                                </div>
+                                                            </div>
+                                                        {% endif %}
+                                                        {% if question.analysis.max %}
+                                                            <div class="col-md-3">
+                                                                <div class="border rounded p-3 text-center">
+                                                                    <div class="h6 mb-1 datetime-value"
+                                                                        data-datetime="{{ question.analysis.max }}"
+                                                                        data-view-type="{{ question.analysis.view_type|default:'1' }}">
+                                                                        {{ question.analysis.max }}
+                                                                    </div>
+                                                                    <small class="text-muted">Максимум</small>
+                                                                </div>
+                                                            </div>
+                                                        {% endif %}
+                                                        <div class="col-md-3">
+                                                            <div class="border rounded p-3 text-center">
+                                                                <div class="h6 mb-1">
+                                                                    {{ question.analysis.view_type_name|default:"Дата" }}
+                                                                </div>
+                                                                <small class="text-muted">Тип поля</small>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    {% if question.analysis.distribution %}
+                                                        <div class="mt-3">
+                                                            <h6 class="text-muted">
+                                                                {% if question.analysis.view_type == '2' %}
+                                                                    Распределение по часам:
+                                                                {% else %}
+                                                                    Распределение по датам:
+                                                                {% endif %}
+                                                            </h6>
+                                                            <div class="chart-container" style="height: 200px;">
+                                                                <canvas id="chart-datetime-{{ question.id }}"></canvas>
+                                                            </div>
+                                                        </div>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+
+                                        {% elif question.type == 'file' %}
+                                            <div class="row">
+                                                <div class="col-md-4">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h4 mb-1">{{ question.analysis.upload_rate }}%</div>
+                                                        <small class="text-muted">Загрузили файлы</small>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <div class="border rounded p-3 text-center">
+                                                        <div class="h4 mb-1">{{ question.analysis.with_files }}</div>
+                                                        <small class="text-muted">Файлов загружено</small>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                        {% elif question.type == 'ranking' %}
+                                            <h6 class="mb-3">Итоговый рейтинг:</h6>
+                                            {% if question.analysis.variants_stats %}
+                                                <ol class="list-group list-group-numbered mb-4"
+                                                    style="max-height: 250px; overflow-y: auto;">
+                                                    {% for stat in question.analysis.variants_stats %}
+                                                        {% if stat.avg_position %}
+                                                            <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                                                <span class="me-2">{{ stat.text }}</span>
+                                                                <span class="badge bg-primary rounded-pill">
+                                                                    Ср. позиция: {{ stat.avg_position }}
+                                                                </span>
+                                                            </li>
+                                                        {% endif %}
+                                                    {% endfor %}
+                                                </ol>
+                                            {% else %}
+                                                <p class="text-muted">Нет данных для ранжирования</p>
+                                            {% endif %}
+                                            {% if question.analysis.variants_stats %}
+                                                <div class="chart-container"
+                                                     style="height: 300px; max-height: 300px; width: 100%; position: relative; overflow: hidden;">
+                                                    <canvas id="chart-ranking-{{ question.id }}"
+                                                            style="max-width: 100%; max-height: 300px;"></canvas>
+                                                </div>
+                                            {% endif %}
+
+                                        {% elif question.type == 'matrix' %}
+                                            <div class="row">
+                                                <div class="col-md-12">
+                                                    <p class="text-muted small mb-3">
+                                                        Матричный вопрос — {{ question.analysis.total_answers }} ответов
+                                                    </p>
+                                                    {% if question.analysis.matrix_for_display %}
+                                                        <div class="table-responsive">
+                                                            <table class="table table-bordered table-sm">
+                                                                <thead class="table-light">
+                                                                    <tr>
+                                                                        <th>Строка / Колонка</th>
+                                                                        {% for col in question.analysis.columns %}
+                                                                            <th class="text-center">
+                                                                                {{ col|truncatechars:20 }}
+                                                                            </th>
+                                                                        {% endfor %}
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {% for row_data in question.analysis.matrix_for_display %}
+                                                                        <tr>
+                                                                            <th class="small">
+                                                                                {{ row_data.row|truncatechars:30 }}
+                                                                            </th>
+                                                                            {% for col_data in row_data.columns %}
+                                                                                <td class="text-center">
+                                                                                    <span class="badge bg-primary">
+                                                                                        {{ col_data.count }}
+                                                                                    </span>
+                                                                                    <small class="text-muted d-block">
+                                                                                        {{ col_data.percentage }}%
+                                                                                    </small>
+                                                                                </td>
+                                                                            {% endfor %}
+                                                                        </tr>
+                                                                    {% endfor %}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                        {% if question.analysis.total_responses > 0 %}
+                                                            <div class="alert alert-info mt-3 small">
+                                                                <i class="bi bi-info-circle"></i>
+                                                                Всего заполненных ответов в матрице:
+                                                                {{ question.analysis.total_responses }}
+                                                                из {{ question.analysis.total_answers }}
+                                                            </div>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        <div class="alert alert-light text-center py-3">
+                                                            <i class="bi bi-grid-3x3-gap-fill text-muted"></i>
+                                                            <p class="text-muted mb-0 mt-2">
+                                                                Нет данных для отображения матрицы
+                                                            </p>
+                                                        </div>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        {% endif %}
+                                    {% elif question.analysis.no_data %}
+                                        <div class="alert alert-light text-center py-4 mb-0">
+                                            <i class="bi bi-inbox display-6 text-muted d-block mb-2"></i>
+                                            <p class="text-muted mb-0">
+                                                {{ question.analysis.message|default:"Нет ответов на этот вопрос" }}
+                                            </p>
+                                        </div>
+                                    {% else %}
+                                        <p class="text-muted">Статический текст — не требует анализа ответов</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-inbox display-1 text-muted mb-3"></i>
+                            <h4>Нет данных для анализа</h4>
+                            <p class="text-muted">В опросе нет вопросов</p>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="modal fade" id="attemptModal" tabindex="-1" data-bs-backdrop="static">
+                    <div class="modal-dialog modal-xl">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title">
+                                    <i class="bi bi-file-text me-2"></i>
+                                    <span id="attemptModalTitle">Детали попытки</span>
+                                </h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body" id="attemptModalBody">
+                                <div class="text-center py-4">
+                                    <div class="spinner-border text-primary" role="status"></div>
+                                    <p class="mt-2">Загрузка данных...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="diagnostic" role="tabpanel">
+                <div class="row g-4">
+
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-header bg-white">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-diagram-3 me-2"></i>Корреляционный анализ
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <p class="text-muted small mb-3">
+                                    Корреляция показывает взаимосвязь между ответами на вопросы.
+                                    Значения от -1 до 1, где 1 — сильная положительная связь,
+                                    -1 — сильная отрицательная.
+                                </p>
+
+                                {% if analytics.diagnostic_metrics.correlations %}
+                                    <hr class="my-4">
+                                    <h6 class="mb-3">
+                                        Автоматически найденные корреляции (числовые вопросы):
+                                    </h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr>
+                                                    <th>Вопрос 1</th>
+                                                    <th>Вопрос 2</th>
+                                                    <th class="text-center">Коэффициент</th>
+                                                    <th>Интерпретация</th>
+                                                    <th class="text-center">Выборка</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for corr in analytics.diagnostic_metrics.correlations %}
+                                                    <tr>
+                                                        <td class="small">
+                                                            {{ corr.question_1.text|truncatechars:40 }}
+                                                        </td>
+                                                        <td class="small">
+                                                            {{ corr.question_2.text|truncatechars:40 }}
+                                                        </td>
+                                                        <td class="text-center"
+                                                            style="background-color: {{ corr.coefficient|correlation_color }};">
+                                                            <span class="badge bg-dark">
+                                                                {{ corr.coefficient }}
+                                                            </span>
+                                                        </td>
+                                                        <td class="small">{{ corr.strength }}</td>
+                                                        <td class="text-center">{{ corr.sample_size }}</td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {% else %}
+                                    <div class="text-center py-3">
+                                        <i class="bi bi-bar-chart-line text-muted"
+                                           style="font-size: 2rem;"></i>
+                                        <p class="text-muted small mt-2 mb-0">
+                                            Автоматические корреляции не найдены (требуется минимум 2 числовых вопроса).<br>
+                                            Выберите любые два вопроса выше для ручного расчёта.
+                                        </p>
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-header bg-white">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-table me-2"></i>Кросс-табуляция
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="mb-4" id="crossTabFormContainer" style="display: none;">
+                                    <label class="form-label fw-semibold mb-2">
+                                        <i class="bi bi-check2-square me-1"></i>
+                                        Выберите вопросы для анализа (от 2 до 5)
+                                    </label>
+
+                                    <div class="cross-tab-questions-list"
+                                         style="max-height: 300px; overflow-y: auto; border: 1px solid #e9ecef; border-radius: 8px; padding: 10px;">
+                                        <div id="crossTabCheckboxesList"></div>
+                                    </div>
+
+                                    <div class="d-flex gap-2 mt-3">
+                                        <button id="runCrossTabBtn" class="btn btn-primary">
+                                            <i class="bi bi-play-fill me-1"></i>Построить анализ
+                                        </button>
+                                        <button id="clearCrossTabBtn" class="btn btn-outline-secondary">
+                                            <i class="bi bi-eraser me-1"></i>Очистить выбор
+                                        </button>
+                                    </div>
+                                    <small class="text-muted d-block mt-2">
+                                        <i class="bi bi-info-circle"></i>
+                                        Выберите от 2 до 5 вопросов выбора для анализа взаимосвязей
+                                    </small>
+                                </div>
+
+                                <div id="crossTabResults" style="display: none;">
+                                    <hr>
+                                    <div id="crossTabVisualization"></div>
+                                </div>
+
+                                <div id="noChoiceQuestionsMessage" class="text-center py-4" style="display: none;">
+                                    <i class="bi bi-table text-muted" style="font-size: 3rem;"></i>
+                                    <p class="text-muted mt-3">
+                                        В этом опросе нет вопросов с вариантами выбора для кросс-табуляции.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <script>
+                        document.addEventListener('DOMContentLoaded', function () {
+                            const choiceQuestions = [];
+
+                            {% for q in analytics.descriptive_metrics.questions %}
+                                {% if q.type == 'choice' %}
+                                    choiceQuestions.push({
+                                        id: {{ q.id }},
+                                        order: {{ q.order }},
+                                        text: "{{ q.text|escapejs }}"
+                                    });
+                                {% endif %}
+                            {% endfor %}
+
+                            const formContainer = document.getElementById('crossTabFormContainer');
+                            const noQuestionsMessage = document.getElementById('noChoiceQuestionsMessage');
+                            const checkboxesList = document.getElementById('crossTabCheckboxesList');
+
+                            if (choiceQuestions.length > 0) {
+                                formContainer.style.display = 'block';
+                                noQuestionsMessage.style.display = 'none';
+
+                                let html = '';
+                                choiceQuestions.forEach(q => {
+                                    html += `
+                                        <div class="form-check mb-2">
+                                            <input class="form-check-input cross-tab-question-checkbox"
+                                                type="checkbox"
+                                                value="${q.id}"
+                                                id="crossTabQ${q.id}">
+                                            <label class="form-check-label small" for="crossTabQ${q.id}">
+                                                ${q.order}. ${q.text}
+                                            </label>
+                                        </div>
+                                    `;
+                                });
+                                checkboxesList.innerHTML = html;
+
+                                initCrossTabulation();
+                            } else {
+                                formContainer.style.display = 'none';
+                                noQuestionsMessage.style.display = 'block';
+                            }
+                        });
+                    </script>
+
+
+                    {% if analytics.diagnostic_metrics.test_results and analytics.diagnostic_metrics.test_results.total_questions > 0 %}
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-white">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-trophy me-2"></i>Результаты тестирования
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row mb-4">
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center bg-light">
+                                                <div class="h3 mb-1 text-primary">
+                                                    {{ analytics.diagnostic_metrics.test_results.avg_score }}
+                                                    / {{ analytics.diagnostic_metrics.test_results.max_score }}
+                                                </div>
+                                                <small class="text-muted">Средний балл</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center bg-light">
+                                                <div class="h3 mb-1 text-success">
+                                                    {{ analytics.diagnostic_metrics.test_results.avg_percentage }}%
+                                                </div>
+                                                <small class="text-muted">Средний процент выполнения</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center bg-light">
+                                                <div class="h3 mb-1 text-info">
+                                                    {{ analytics.diagnostic_metrics.test_results.avg_correct_percentage }}%
+                                                </div>
+                                                <small class="text-muted">Средний % правильных ответов</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center bg-light">
+                                                <div class="h3 mb-1">
+                                                    {{ analytics.diagnostic_metrics.test_results.total_questions }}
+                                                </div>
+                                                <small class="text-muted">Вопросов с баллами</small>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row mb-4">
+
+                                        <div class="col-md-4">
+                                            <div class="border rounded p-3 h-100">
+                                                <h6 class="mb-3">Общая статистика</h6>
+                                                <div class="mb-3">
+                                                    <div class="d-flex justify-content-between mb-1">
+                                                        <span>
+                                                            <i class="bi bi-check-circle-fill text-success"></i>
+                                                            Правильные ответы:
+                                                        </span>
+                                                        <span class="fw-bold">
+                                                            {{ analytics.diagnostic_metrics.test_results.total_correct }}
+                                                            / {{ analytics.diagnostic_metrics.test_results.total_attempts }}
+                                                        </span>
+                                                    </div>
+                                                    <div class="progress" style="height: 10px;">
+                                                        {% with correct_total=analytics.diagnostic_metrics.test_results.total_correct|default:0 attempts_total=analytics.diagnostic_metrics.test_results.total_attempts|default:1 %}
+                                                            <div class="progress-bar bg-success" role="progressbar"
+                                                                style="width: {% widthratio correct_total attempts_total 100 %}%"
+                                                                aria-valuenow="{% widthratio correct_total attempts_total 100 %}"
+                                                                aria-valuemin="0" aria-valuemax="100">
+                                                            </div>
+                                                        {% endwith %}
+                                                    </div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <div class="d-flex justify-content-between mb-1">
+                                                        <span>
+                                                            <i class="bi bi-x-circle-fill text-danger"></i>
+                                                            Неправильные ответы:
+                                                        </span>
+                                                        <span class="fw-bold">
+                                                            {{ analytics.diagnostic_metrics.test_results.total_wrong }}
+                                                            / {{ analytics.diagnostic_metrics.test_results.total_attempts }}
+                                                        </span>
+                                                    </div>
+                                                    <div class="progress" style="height: 10px;">
+                                                        {% with wrong_total=analytics.diagnostic_metrics.test_results.total_wrong|default:0 attempts_total=analytics.diagnostic_metrics.test_results.total_attempts|default:1 %}
+                                                            <div class="progress-bar bg-danger" role="progressbar"
+                                                                style="width: {% widthratio wrong_total attempts_total 100 %}%"
+                                                                aria-valuenow="{% widthratio wrong_total attempts_total 100 %}"
+                                                                aria-valuemin="0" aria-valuemax="100">
+                                                            </div>
+                                                        {% endwith %}
+                                                    </div>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <div class="d-flex justify-content-between mb-1">
+                                                        <span>
+                                                            <i class="bi bi-question-circle-fill text-secondary"></i>
+                                                            Нет ответа:
+                                                        </span>
+                                                        <span class="fw-bold">
+                                                            {{ analytics.diagnostic_metrics.test_results.total_no_answer }}
+                                                            / {{ analytics.diagnostic_metrics.test_results.total_attempts }}
+                                                        </span>
+                                                    </div>
+                                                    <div class="progress" style="height: 10px;">
+                                                        {% with no_answer_total=analytics.diagnostic_metrics.test_results.total_no_answer|default:0 attempts_total=analytics.diagnostic_metrics.test_results.total_attempts|default:1 %}
+                                                            <div class="progress-bar bg-secondary" role="progressbar"
+                                                                style="width: {% widthratio no_answer_total attempts_total 100 %}%"
+                                                                aria-valuenow="{% widthratio no_answer_total attempts_total 100 %}"
+                                                                aria-valuemin="0" aria-valuemax="100">
+                                                            </div>
+                                                        {% endwith %}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <h6 class="mb-3">Детальный анализ по вопросам:</h6>
+                                    <div class="table-responsive">
+                                        <table class="table table-bordered table-hover">
+                                            <thead class="table-light">
+                                                <tr>
+                                                    <th style="width: 35%;">Вопрос</th>
+                                                    <th class="text-center" style="width: 10%;">Макс. балл</th>
+                                                    <th class="text-center" style="width: 12%;">Ср. балл</th>
+                                                    <th class="text-center" style="width: 15%;">Правильные</th>
+                                                    <th class="text-center" style="width: 15%;">Неправильные</th>
+                                                    <th class="text-center" style="width: 13%;">% прав.</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% for stat in analytics.diagnostic_metrics.test_results.question_stats %}
+                                                    <tr class="test-result-row"
+                                                        data-correct-percent="{{ stat.correct_percentage }}">
+                                                        <td class="small">
+                                                            {{ stat.order }}. {{ stat.text|truncatechars:60 }}
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <span class="badge bg-secondary">
+                                                                {{ stat.max_points }}
+                                                            </span>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <span class="fw-bold">{{ stat.avg_points }}</span>
+                                                            <small class="text-muted d-block">
+                                                                ({{ stat.points_percentage }}%)
+                                                            </small>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <span class="text-success fw-bold">
+                                                                {{ stat.correct_count }}
+                                                            </span>
+                                                            <small class="text-muted">
+                                                                из {{ stat.total_attempts }}
+                                                            </small>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <span class="text-danger fw-bold">
+                                                                {{ stat.wrong_count }}
+                                                            </span>
+                                                            <small class="text-muted">
+                                                                из {{ stat.total_attempts }}
+                                                            </small>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <div class="d-flex flex-column align-items-center">
+                                                                <div class="progress w-100"
+                                                                     style="height: 10px; background-color: #e9ecef; border-radius: 5px; overflow: hidden;">
+                                                                    <div class="progress-bar 
+                                                                        {% if stat.correct_percentage >= 70 %}bg-success
+                                                                        {% elif stat.correct_percentage >= 40 %}bg-warning
+                                                                        {% else %}bg-danger{% endif %}"
+                                                                        role="progressbar"
+                                                                        style="width: 0%;"
+                                                                        data-width="{{ stat.correct_percentage }}"
+                                                                        aria-valuenow="0"
+                                                                        aria-valuemin="0"
+                                                                        aria-valuemax="100">
+                                                                    </div>
+                                                                </div>
+                                                                <span class="mt-1 small fw-bold">
+                                                                    {{ stat.correct_percentage }}%
+                                                                </span>
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                {% endfor %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <script>
+                                        (function () {
+                                            function fixProgressBars() {
+                                                const progressBars = document.querySelectorAll('.table .progress-bar');
+
+                                                progressBars.forEach(function (bar) {
+                                                    let width = bar.getAttribute('data-width');
+
+                                                    if (width && !isNaN(parseFloat(width))) {
+                                                        bar.style.width = parseFloat(width) + '%';
+                                                        bar.setAttribute('aria-valuenow', parseFloat(width));
+                                                    }
+                                                });
+                                            }
+
+                                            if (document.readyState === 'loading') {
+                                                document.addEventListener('DOMContentLoaded', function () {
+                                                    setTimeout(fixProgressBars, 100);
+                                                });
+                                            } else {
+                                                setTimeout(fixProgressBars, 100);
+                                            }
+
+                                            const diagnosticTab = document.querySelector('#analyticsTabs button[data-bs-target="#diagnostic"]');
+                                            if (diagnosticTab) {
+                                                diagnosticTab.addEventListener('shown.bs.tab', function () {
+                                                    setTimeout(fixProgressBars, 200);
+                                                });
+                                            }
+
+                                            if (window.MutationObserver) {
+                                                const observer = new MutationObserver(function (mutations) {
+                                                    mutations.forEach(function (mutation) {
+                                                        if (mutation.type === 'childList' || mutation.type === 'subtree') {
+                                                            const bars = document.querySelectorAll('.table .progress-bar[data-width]:not([style*="width"])');
+                                                            if (bars.length > 0) {
+                                                                bars.forEach(function (bar) {
+                                                                    let width = bar.getAttribute('data-width');
+                                                                    if (width) {
+                                                                        bar.style.width = parseFloat(width) + '%';
+                                                                        bar.setAttribute('aria-valuenow', parseFloat(width));
+                                                                    }
+                                                                });
+                                                            }
+                                                        }
+                                                    });
+                                                });
+
+                                                observer.observe(document.body, {childList: true, subtree: true});
+                                            }
+                                        })();
+                                    </script>
+
+                                    <div class="mt-3 small text-muted">
+                                        <i class="bi bi-info-circle me-1"></i>
+                                        <strong>Средний балл</strong> — среднее количество баллов, набранных за вопрос.<br>
+                                        <strong>Правильный ответ</strong> — ответ, набравший максимальный балл за вопрос.
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+
+                    {% elif analytics.diagnostic_metrics.test_results and analytics.diagnostic_metrics.test_results.total_questions == 0 %}
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-white">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-trophy me-2"></i>Результаты тестирования
+                                    </h5>
+                                </div>
+                                <div class="card-body text-center py-4">
+                                    <i class="bi bi-info-circle text-muted" style="font-size: 3rem;"></i>
+                                    <p class="text-muted mt-3 mb-0">
+                                        В этом опросе нет вопросов с настроенными баллами.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    {% if analytics.diagnostic_metrics.time_analysis %}
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-white">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-clock-history me-2"></i>Анализ времени
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center">
+                                                <div class="h5 mb-1">
+                                                    {{ analytics.diagnostic_metrics.time_analysis.avg_time }} сек.
+                                                </div>
+                                                <small class="text-muted">Среднее время</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center">
+                                                <div class="h5 mb-1">
+                                                    {{ analytics.diagnostic_metrics.time_analysis.median_time }} сек.
+                                                </div>
+                                                <small class="text-muted">Медиана</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center">
+                                                <div class="h5 mb-1">
+                                                    {{ analytics.diagnostic_metrics.time_analysis.min_time }} сек.
+                                                </div>
+                                                <small class="text-muted">Минимум</small>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="border rounded p-3 text-center">
+                                                <div class="h5 mb-1">
+                                                    {{ analytics.diagnostic_metrics.time_analysis.max_time }} сек.
+                                                </div>
+                                                <small class="text-muted">Максимум</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="tab-pane fade" id="sentiment" role="tabpanel">
+                {% if analytics.sentiment_metrics.total_texts > 0 %}
+                    <div class="row g-4">
+                        <div class="col-md-4">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body text-center p-4">
+                                    <div class="metric-value text-primary">
+                                        {{ analytics.sentiment_metrics.total_texts }}
+                                    </div>
+                                    <div class="metric-label mt-2">Текстовых ответов</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body text-center p-4">
+                                    <div class="metric-value
+                                        {% if analytics.sentiment_metrics.avg_sentiment >= 0.2 %}text-success
+                                        {% elif analytics.sentiment_metrics.avg_sentiment <= -0.2 %}text-danger
+                                        {% else %}text-secondary{% endif %}">
+                                        {{ analytics.sentiment_metrics.avg_sentiment }}
+                                    </div>
+                                    <div class="metric-label mt-2">Средняя тональность</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-body text-center p-4">
+                                    <div class="h5 mb-2">
+                                        {% if analytics.sentiment_metrics.avg_sentiment >= 0.2 %}
+                                            <span class="text-success">
+                                                <i class="bi bi-emoji-smile me-2"></i>Позитивная
+                                            </span>
+                                        {% elif analytics.sentiment_metrics.avg_sentiment <= -0.2 %}
+                                            <span class="text-danger">
+                                                <i class="bi bi-emoji-frown me-2"></i>Негативная
+                                            </span>
+                                        {% else %}
+                                            <span class="text-secondary">
+                                                <i class="bi bi-emoji-neutral me-2"></i>Нейтральная
+                                            </span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="metric-label">{{ analytics.sentiment_metrics.sentiment_label }}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-white">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-pie-chart me-2"></i>Общее распределение тональности
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <canvas id="sentimentChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-white">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-bar-chart me-2"></i>По категориям (всего)
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="sentiment-positive">
+                                                <i class="bi bi-emoji-smile me-1"></i>Позитивные
+                                            </span>
+                                            <span>
+                                                {{ analytics.sentiment_metrics.sentiment_distribution.positive.count }}
+                                                ({{ analytics.sentiment_metrics.sentiment_distribution.positive.percentage }}%)
+                                            </span>
+                                        </div>
+                                        <div class="progress progress-thin">
+                                            <div class="progress-bar bg-success"
+                                                 style="width: {{ analytics.sentiment_metrics.sentiment_distribution.positive.percentage }}%">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="sentiment-neutral">
+                                                <i class="bi bi-emoji-neutral me-1"></i>Нейтральные
+                                            </span>
+                                            <span>
+                                                {{ analytics.sentiment_metrics.sentiment_distribution.neutral.count }}
+                                                ({{ analytics.sentiment_metrics.sentiment_distribution.neutral.percentage }}%)
+                                            </span>
+                                        </div>
+                                        <div class="progress progress-thin">
+                                            <div class="progress-bar bg-secondary"
+                                                 style="width: {{ analytics.sentiment_metrics.sentiment_distribution.neutral.percentage }}%">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="mb-3">
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span class="sentiment-negative">
+                                                <i class="bi bi-emoji-frown me-1"></i>Негативные
+                                            </span>
+                                            <span>
+                                                {{ analytics.sentiment_metrics.sentiment_distribution.negative.count }}
+                                                ({{ analytics.sentiment_metrics.sentiment_distribution.negative.percentage }}%)
+                                            </span>
+                                        </div>
+                                        <div class="progress progress-thin">
+                                            <div class="progress-bar bg-danger"
+                                                 style="width: {{ analytics.sentiment_metrics.sentiment_distribution.negative.percentage }}%">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-white">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-tags me-2"></i>Общие ключевые слова
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    {% if analytics.sentiment_metrics.keywords %}
+                                        <div class="d-flex flex-wrap">
+                                            {% for keyword in analytics.sentiment_metrics.keywords %}
+                                                <span class="keyword-tag
+                                                    {% if forloop.counter0 < 5 %}large{% elif forloop.counter0 < 10 %}medium{% endif %}">
+                                                    {{ keyword.word }}
+                                                    <span class="badge bg-light text-dark">
+                                                        {{ keyword.count }}
+                                                    </span>
+                                                </span>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <p class="text-muted">Нет ключевых слов</p>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-white">
+                                    <h5 class="mb-0">
+                                        <i class="bi bi-chat-square-text me-2"></i>
+                                        Детальный анализ по каждому текстовому вопросу
+                                    </h5>
+                                </div>
+                                <div class="card-body">
+                                    {% for qstats in analytics.sentiment_metrics.per_question %}
+                                        <div class="mb-5 pb-3 border-bottom">
+                                            <h6 class="mb-3">
+                                                {{ qstats.question_text|default:"Вопрос без текста" }}
+                                            </h6>
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <canvas id="sentimentPerQChart{{ forloop.counter }}"></canvas>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <table class="table table-sm">
+                                                        <tbody>
+                                                            <tr>
+                                                                <td class="text-muted">Всего ответов:</td>
+                                                                <td><strong>{{ qstats.total_answers }}</strong></td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td class="text-muted">Средняя тональность:</td>
+                                                                <td>
+                                                                    <span class="badge
+                                                                        {% if qstats.avg_sentiment >= 0.2 %}bg-success
+                                                                        {% elif qstats.avg_sentiment <= -0.2 %}bg-danger
+                                                                        {% else %}bg-secondary{% endif %}">
+                                                                        {{ qstats.avg_sentiment }}
+                                                                    </span>
+                                                                </td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td class="text-muted">Позитивные:</td>
+                                                                <td>
+                                                                    {{ qstats.sentiment_distribution.positive.count }}
+                                                                    ({{ qstats.sentiment_distribution.positive.percentage }}%)
+                                                                </td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td class="text-muted">Нейтральные:</td>
+                                                                <td>
+                                                                    {{ qstats.sentiment_distribution.neutral.count }}
+                                                                    ({{ qstats.sentiment_distribution.neutral.percentage }}%)
+                                                                </td>
+                                                            </tr>
+                                                            <tr>
+                                                                <td class="text-muted">Негативные:</td>
+                                                                <td>
+                                                                    {{ qstats.sentiment_distribution.negative.count }}
+                                                                    ({{ qstats.sentiment_distribution.negative.percentage }}%)
+                                                                </td>
+                                                            </tr>
+                                                        </tbody>
+                                                    </table>
+                                                    {% if qstats.keywords %}
+                                                        <div class="mt-3">
+                                                            <small class="text-muted">Частые слова:</small>
+                                                            <div class="d-flex flex-wrap mt-1">
+                                                                {% for kw in qstats.keywords %}
+                                                                    <span class="keyword-tag small">
+                                                                        {{ kw.word }} ({{ kw.count }})
+                                                                    </span>
+                                                                {% endfor %}
+                                                            </div>
+                                                        </div>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% empty %}
+                                        <p class="text-muted">Нет текстовых ответов ни в одном вопросе.</p>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-chat-text display-1 text-muted mb-3"></i>
+                        <h4>Нет текстовых ответов</h4>
+                        <p class="text-muted">Сентимент-анализ применяется только к открытым текстовым вопросам</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="auto-refresh-panel" id="autoRefreshPanel">
+        <div class="dropdown">
+            <button class="btn auto-refresh-btn dropdown-toggle" type="button"
+                    data-bs-toggle="dropdown" aria-expanded="false" id="autoRefreshBtn">
+                <span class="auto-refresh-indicator" id="refreshIndicator"></span>
+                <i class="bi bi-arrow-repeat me-1"></i>
+                <span id="refreshStatusText">Авто</span>
+                <span class="ms-1" id="refreshCountdown">30с</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end auto-refresh-dropdown" id="autoRefreshDropdown">
+                <li>
+                    <h6 class="dropdown-header">
+                        <i class="bi bi-clock-history me-1"></i>Автообновление
+                    </h6>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <div class="dropdown-item-text">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="autoRefreshToggle" checked>
+                            <label class="form-check-label" for="autoRefreshToggle">
+                                Включить автообновление
+                            </label>
+                        </div>
+                    </div>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li><h6 class="dropdown-header">Интервал обновления</h6></li>
+                <li>
+                    <a class="dropdown-item refresh-interval-item" data-interval="10000" href="#">
+                        <i class="bi bi-${this.getIntervalIcon(10)} me-2"></i>10 секунд
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item refresh-interval-item active" data-interval="30000" href="#">
+                        <i class="bi bi-${this.getIntervalIcon(30)} me-2"></i>30 секунд
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item refresh-interval-item" data-interval="60000" href="#">
+                        <i class="bi bi-${this.getIntervalIcon(60)} me-2"></i>1 минута
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item refresh-interval-item" data-interval="120000" href="#">
+                        <i class="bi bi-${this.getIntervalIcon(120)} me-2"></i>2 минуты
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item refresh-interval-item" data-interval="300000" href="#">
+                        <i class="bi bi-${this.getIntervalIcon(300)} me-2"></i>5 минут
+                    </a>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <a class="dropdown-item" href="#" id="refreshNowBtn">
+                        <i class="bi bi-arrow-repeat me-2"></i>Обновить сейчас
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item text-muted" href="#" id="lastUpdateInfo">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <span id="lastUpdateTime">--:--:--</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div id="newAnswersToast" class="toast align-items-center text-white bg-primary border-0 position-fixed"
+         style="bottom: 80px; right: 20px; z-index: 9998; display: none;"
+         role="alert" aria-live="assertive" aria-atomic="true" data-bs-autohide="false">
+        <div class="d-flex">
+            <div class="toast-body">
+                <i class="bi bi-bell-fill me-2"></i>
+                <span id="toastNewCount"></span> новых ответов!
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+        </div>
+    </div>
+
+    
+
+{% endblock %}
+
+{% block extra_js %}
+    {{ block.super }}
+    
+    <script>
+        window.FORM_ID = {{ form_obj.id }};
+        window.SENTIMENT_DATA = {{ analytics.sentiment_metrics|safe }};
+    </script>
+    
+    <script src="{% static 'js/chart.umd.js' %}"></script>
+    <script src="{% static 'js/form_analytics.js' %}"></script>
+{% endblock %}

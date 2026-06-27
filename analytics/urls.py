@@ -1,0 +1,40 @@
+from django.urls import path
+from . import views
+
+app_name = 'analytics'
+
+urlpatterns = [
+    path('', views.my_analytics, name='my_analytics'),
+    path('form/<int:form_id>/', views.form_analytics, name='form_analytics'),
+    path('api/basic/<int:form_id>/',
+         views.basic_metrics_api, name='basic_metrics_api'),
+    path('api/descriptive/<int:form_id>/',
+         views.descriptive_metrics_api, name='descriptive_metrics_api'),
+    path('api/diagnostic/<int:form_id>/',
+         views.diagnostic_metrics_api, name='diagnostic_metrics_api'),
+    path('api/sentiment/<int:form_id>/',
+         views.sentiment_metrics_api, name='sentiment_metrics_api'),
+    path('api/question/<int:form_id>/<int:question_id>/',
+         views.question_analytics_api, name='question_analytics_api'),
+    path('api/correlation/<int:form_id>/',
+         views.correlation_api, name='correlation_api'),
+    path('api/cross-tab/<int:form_id>/',
+         views.custom_cross_tab_api, name='custom_cross_tab_api'),
+    path('api/charts/<int:form_id>/', views.chart_data_api,
+         name='chart_data_api'),
+    path('api/sentiment-chart/<int:form_id>/',
+         views.sentiment_chart_api, name='sentiment_chart_api'),
+    path('api/respondents/<int:form_id>/',
+         views.respondents_list_api, name='respondents_list_api'),
+    path('api/descriptive/respondent/<int:form_id>/<str:respondent_id>/',
+         views.descriptive_for_respondent_api,
+         name='descriptive_for_respondent_api'),
+    path('api/attempt/<int:form_id>/<int:attempt_id>/',
+         views.respondent_attempt_api, name='respondent_attempt_api'),
+    path('export/<int:form_id>/', views.export_analytics,
+         name='export_analytics'),
+    path('export/<int:form_id>/csv/', views.export_analytics_csv,
+         name='export_analytics_csv'),
+    path('api/check-new/<int:form_id>/',
+         views.check_new_answers_api, name='check_new_answers_api'),
+]

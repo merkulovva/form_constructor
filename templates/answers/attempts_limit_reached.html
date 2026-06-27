@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block title %}
+  Лимит попыток - {{ form_obj.title }}
+{% endblock %}
+
+{% block content %}
+  <div class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-md-6">
+        <div class="card border-0 shadow-sm text-center">
+          <div class="card-body p-5">
+            <div class="display-1 text-warning mb-4">
+              <i class="bi bi-exclamation-triangle"></i>
+            </div>
+            <h3 class="card-title mb-3">Лимит попыток исчерпан</h3>
+            <p class="text-muted mb-4">{{ error_message|default:'Вы не можете пройти этот опрос еще раз' }}</p>
+            <div class="alert alert-info small">
+              <i class="bi bi-info-circle me-2"></i>
+              Максимальное количество попыток:{% if max_attempts == 0 %}
+                без ограничений
+              {% else %}
+                {{ max_attempts }}
+              {% endif %}
+            </div>
+            <a href="{% url 'forms:my_forms' %}" class="btn btn-primary"><i class="bi bi-house me-2"></i>На главную</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

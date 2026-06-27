@@ -1,0 +1,152 @@
+/* ===== ТЁМНАЯ ТЕМА (через data-bs-theme="dark") ===== */
+[data-bs-theme="dark"] {
+    /* Основные цвета */
+    --bs-body-bg: #121212;
+    --bs-body-color: #e0e0e0;
+    --bs-secondary-color: #a0a0a0;
+    --bs-border-color: #2c2c2c;
+    
+    /* Карточки, модалки, списки */
+    --bs-card-bg: #1e1e1e;
+    --bs-card-border-color: #2c2c2c;
+    --bs-dropdown-bg: #1e1e1e;
+    --bs-dropdown-link-color: #e0e0e0;
+    --bs-dropdown-link-hover-bg: #2c2c2c;
+    --bs-modal-bg: #1e1e1e;
+    --bs-modal-header-border-color: #2c2c2c;
+    --bs-modal-footer-border-color: #2c2c2c;
+    
+    /* Поля ввода */
+    --bs-input-bg: #2c2c2c;
+    --bs-input-border-color: #404040;
+    --bs-input-placeholder-color: #888;
+    
+    /* Шапка и подвал */
+    --bs-navbar-bg: #0d0d0d;
+    --bs-footer-bg: #0a0a0a;
+}
+
+[data-bs-theme="dark"] .navbar {
+    background-color: var(--bs-navbar-bg) !important;
+}
+
+[data-bs-theme="dark"] footer {
+    background-color: var(--bs-footer-bg) !important;
+}
+
+[data-bs-theme="dark"] .bg-light {
+    background-color: #1e1e1e !important;
+}
+
+[data-bs-theme="dark"] .bg-white {
+    background-color: #1a1a1a !important;
+}
+
+[data-bs-theme="dark"] .card,
+[data-bs-theme="dark"] .list-group-item,
+[data-bs-theme="dark"] .modal-content {
+    background-color: var(--bs-card-bg);
+    border-color: var(--bs-card-border-color);
+}
+
+[data-bs-theme="dark"] .form-control,
+[data-bs-theme="dark"] .form-select,
+[data-bs-theme="dark"] .input-group-text {
+    background-color: var(--bs-input-bg);
+    border-color: var(--bs-input-border-color);
+    color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] .form-control:focus,
+[data-bs-theme="dark"] .form-select:focus {
+    background-color: var(--bs-input-bg);
+    color: var(--bs-body-color);
+}
+
+[data-bs-theme="dark"] .text-muted {
+    color: #999 !important;
+}
+
+/* ===== ВЫСОКАЯ КОНТРАСТНОСТЬ (отдельный класс) ===== */
+body.high-contrast {
+    --bs-body-bg: #000000;
+    --bs-body-color: #ffffff;
+    --bs-secondary-color: #dddddd;
+    --bs-primary: #ffff00;
+    --bs-primary-rgb: 255, 255, 0;
+    --bs-link-color: #ffff00;
+    --bs-link-hover-color: #ffff99;
+    --bs-border-color: #ffffff;
+    --bs-card-bg: #000000;
+    --bs-card-border-color: #ffffff;
+    --bs-navbar-bg: #000000;
+    --bs-footer-bg: #000000;
+    --bs-input-bg: #000000;
+    --bs-input-border-color: #ffffff;
+}
+
+body.high-contrast {
+    background-color: #000000;
+    color: #ffffff;
+}
+
+body.high-contrast .navbar,
+body.high-contrast footer {
+    background-color: #000000 !important;
+    border-bottom: 1px solid #ffffff;
+}
+
+body.high-contrast .navbar-light .navbar-nav .nav-link,
+body.high-contrast .navbar-brand {
+    color: #ffffff !important;
+}
+
+body.high-contrast .card,
+body.high-contrast .list-group-item,
+body.high-contrast .modal-content,
+body.high-contrast .dropdown-menu {
+    background-color: #000000 !important;
+    border: 1px solid #ffffff !important;
+    color: #ffffff !important;
+}
+
+body.high-contrast .form-control,
+body.high-contrast .form-select,
+body.high-contrast .input-group-text {
+    background-color: #000000 !important;
+    border: 1px solid #ffffff !important;
+    color: #ffffff !important;
+}
+
+body.high-contrast .btn-primary {
+    background-color: #ffff00 !important;
+    border-color: #ffff00 !important;
+    color: #000000 !important;
+}
+
+body.high-contrast .btn-primary:hover {
+    background-color: #ffff99 !important;
+    border-color: #ffff99 !important;
+}
+
+body.high-contrast .btn-outline-primary {
+    border-color: #ffff00 !important;
+    color: #ffff00 !important;
+}
+
+body.high-contrast .btn-outline-primary:hover {
+    background-color: #ffff00 !important;
+    color: #000000 !important;
+}
+
+body.high-contrast .text-muted {
+    color: #cccccc !important;
+}
+
+body.high-contrast a:not(.btn) {
+    color: #ffff00 !important;
+}
+
+body.high-contrast a:not(.btn):hover {
+    color: #ffff99 !important;
+}

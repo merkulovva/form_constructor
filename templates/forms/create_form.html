@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}
+Создание нового опроса - Мастерская Форм
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <div class="text-center mb-4">
+                    <h2 class="card-title mb-3"><i class="bi bi-plus-circle me-2"></i>Создание нового опроса</h2>
+                    <p class="text-muted mb-0">Создайте новый опрос, выбрав шаблон и указав параметры</p>
+                </div>
+
+                <form method="post" novalidate>
+                    {% csrf_token %}
+
+                    <div class="mb-4">
+                        <label for="{{ form.title.id_for_label }}" class="form-label">{{ form.title.label }}</label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.title.errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <div class="form-text">Это название будет отображаться респондентам</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.template.id_for_label }}" class="form-label">{{ form.template.label }}</label>
+                        <select name="{{ form.template.name }}" 
+                                id="{{ form.template.id_for_label }}" 
+                                class="form-select {% if form.template.errors %}is-invalid{% endif %}"
+                                required>
+                            <option value="">Выберите шаблон...</option>
+                            {% for template in available_templates %}
+                                <option value="{{ template.id }}" 
+                                        {% if form.template.value|stringformat:'s' == template.id|stringformat:'s' %}selected{% endif %}>
+                                    {{ template.name }}
+                                    {% if template.has_questions %}
+                                        ({{ template.questions_count }} вопросов)
+                                    {% else %}
+                                        (пустой шаблон)
+                                    {% endif %}
+                                </option>
+                            {% empty %}
+                                <option value="" disabled>Нет доступных шаблонов</option>
+                            {% endfor %}
+                        </select>
+                        {% if form.template.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.template.errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <div class="form-text" id="templateInfo"></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="{{ form.date_end.id_for_label }}" class="form-label">{{ form.date_end.label }}</label>
+                        {{ form.date_end }}
+                        {% if form.date_end.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.date_end.errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <div class="form-text">{{ form.date_end.help_text }}</div>
+                    </div>
+
+                    <!-- Настройка количества попыток -->
+                    <div class="mb-4">
+                        <label for="{{ form.max_attempts.id_for_label }}" class="form-label">{{ form.max_attempts.label }}</label>
+                        {{ form.max_attempts }}
+                        {% if form.max_attempts.errors %}
+                        <div class="invalid-feedback d-block">
+                            {% for error in form.max_attempts.errors %}
+                                {{ error }}
+                            {% endfor %}
+                        </div>
+                        {% endif %}
+                        <div class="form-text">Ограничьте количество раз, которое респондент может пройти опрос</div>
+                    </div>
+
+                    <!-- Настройка анонимности -->
+                    <div class="mb-4">
+                        <div class="form-check">
+                            {{ form.allow_anonymous }}
+                            <label class="form-check-label" for="{{ form.allow_anonymous.id_for_label }}">
+                                {{ form.allow_anonymous.label }}
+                            </label>
+                        </div>
+                        <div class="form-text">Если выключено, только авторизованные пользователи смогут проходить опрос</div>
+                    </div>
+
+
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                        {% for error in form.non_field_errors %}
+                            {{ error }}
+                        {% endfor %}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                    {% endif %}
+
+                    <div class="d-grid gap-2 mb-3 col-6 mx-auto">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-check-circle me-2"></i>Создать опрос</button>
+                        <a href="{% url 'forms:my_forms' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-2"></i>Отмена</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const templateSelect = document.getElementById('{{ form.template.id_for_label }}');
+    const templateInfo = document.getElementById('templateInfo');
+    const templates = {{ available_templates|safe }};
+    
+    templateSelect.addEventListener('change', function() {
+        const selectedId = this.value;
+        if (!selectedId) {
+            templateInfo.textContent = '';
+            return;
+        }
+        
+        const selectedTemplate = templates.find(t => t.id == selectedId);
+        
+        if (selectedTemplate) {
+            if (selectedTemplate.has_questions) {
+                templateInfo.textContent = `Вопросы из шаблона (${selectedTemplate.questions_count} шт.) будут скопированы в ваш опрос. Вы сможете их редактировать.`;
+            } else {
+                templateInfo.textContent = 'Вы выбрали пустой шаблон. Вам нужно будет добавить вопросы самостоятельно.';
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

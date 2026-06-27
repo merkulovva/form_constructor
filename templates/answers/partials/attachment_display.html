@@ -1,0 +1,97 @@
+{% load static %}
+
+<div class="attachment-preview">
+    {% if file_data.mime_type|slice:":5" == "image" or file_data.original_name|lower|slice:'-4:' in '.jpg,.jpeg,.png,.gif,.bmp,.webp,.svg' %}
+        <div class="image-attachment text-center">
+            <div class="image-preview-container d-inline-block">
+                <img src="{% url 'answers:serve_attachment' question.id %}" 
+                     alt="{{ file_data.original_name }}"
+                     class="image-preview img-fluid rounded"
+                     onclick="openImageModal('{% url 'answers:serve_attachment' question.id %}', '{{ file_data.original_name|escapejs }}')"
+                     loading="lazy"
+                     style="max-height: 200px; width: auto; cursor: pointer;">
+            </div>
+            <div class="mt-2 text-muted small">
+                <i class="bi bi-zoom-in me-1"></i>Нажмите на изображение для увеличения
+            </div>
+        </div>
+    {% else %}
+        <div class="file-attachment d-flex align-items-center justify-content-between">
+            <div class="d-flex align-items-center gap-3">
+                <div class="file-icon">
+                    {% with file_ext=file_data.original_name|lower|slice:'-4:' %}
+                        {% if '.pdf' in file_ext %}
+                            <i class="bi bi-file-pdf-fill text-danger fs-1"></i>
+                        {% elif '.doc' in file_ext or '.docx' in file_ext %}
+                            <i class="bi bi-file-word-fill text-primary fs-1"></i>
+                        {% elif '.xls' in file_ext or '.xlsx' in file_ext %}
+                            <i class="bi bi-file-excel-fill text-success fs-1"></i>
+                        {% elif '.ppt' in file_ext or '.pptx' in file_ext %}
+                            <i class="bi bi-file-ppt-fill text-warning fs-1"></i>
+                        {% elif '.zip' in file_ext or '.rar' in file_ext or '.7z' in file_ext %}
+                            <i class="bi bi-file-zip-fill text-secondary fs-1"></i>
+                        {% elif '.mp3' in file_ext or '.wav' in file_ext %}
+                            <i class="bi bi-file-music-fill text-info fs-1"></i>
+                        {% elif '.mp4' in file_ext or '.avi' in file_ext or '.mov' in file_ext %}
+                            <i class="bi bi-file-play-fill text-info fs-1"></i>
+                        {% else %}
+                            <i class="bi bi-file-earmark-fill text-secondary fs-1"></i>
+                        {% endif %}
+                    {% endwith %}
+                </div>
+                <div class="file-info">
+                    <div class="file-name fw-medium">{{ file_data.original_name }}</div>
+                    {% if file_data.size %}
+                        <div class="file-size text-muted small">{{ file_data.size|filesizeformat }}</div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="file-actions">
+                <a href="{% url 'answers:download_question_attachment' question.id %}?download=1" 
+                   class="btn btn-primary btn-sm"
+                   title="Скачать файл">
+                    <i class="bi bi-download me-1"></i>Скачать
+                </a>
+            </div>
+        </div>
+    {% endif %}
+</div>
+
+<div class="image-modal" id="imageModal" onclick="closeImageModal()">
+    <span class="modal-close" onclick="closeImageModal(event)">&times;</span>
+    <img class="modal-image" id="modalImage" src="" alt="">
+</div>
+
+<script>
+function openImageModal(src, alt) {
+    const modal = document.getElementById('imageModal');
+    const modalImg = document.getElementById('modalImage');
+    modalImg.src = src;
+    modalImg.alt = alt;
+    modal.classList.add('active');
+    document.body.style.overflow = 'hidden';
+}
+
+function closeImageModal(event) {
+    if (event && event.stopPropagation) {
+        event.stopPropagation();
+    }
+    const modal = document.getElementById('imageModal');
+    modal.classList.remove('active');
+    document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('imageModal');
+        if (modal.classList.contains('active')) {
+            closeImageModal();
+        }
+    }
+});
+
+if (document.querySelector('.attachment-preview')) {
+    console.log('Attachment display initialized');
+}
+</script>

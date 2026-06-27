@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+
+{% load static %}
+{% block title %}
+  Главная - Мастерская Форм
+{% endblock %}
+
+{% block extra_css %}
+  <link href="{% static 'css/gif_animate_styles.css' %}" rel="stylesheet" />
+{% endblock %}
+
+{% block content %}
+  <div class="text-center py-5 px-3 position-relative">
+    <div class="container position-relative">
+      <div class="mb-5">
+        <div class="d-inline-block mb-4 position-relative">
+          <img src="{% static 'gif/loop.gif' %}" alt="Анимация создания форм" class="img-fluid rounded-4 shadow-lg" style="width: 400px; height: 400px; object-fit: cover; border: 3px solid white;" />
+        </div>
+      </div>
+      <h1 class="fw-bold mb-4 display-7">Прототип конструктора форм для <span class="text-primary">создания и проведения</span> опросов</h1>
+      <p class="text-muted mb-4 small">Выпускная квалификационная работа • Институт математики и компьютерных технологий • Б9122-09.03.04</p>
+      <p class="mb-4">Веб-платформа для создания и проведения опросов с автоматизированной обработкой результатов</p>
+      <div class="row mb-5">
+        <div class="col-md-3 col-6 mb-3">
+          <div class="p-3 border rounded text-center">
+            <div class="text-primary fw-bold fs-4">Django</div>
+            <div class="text-muted small">Фреймворк</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+          <div class="p-3 border rounded text-center">
+            <div class="text-success fw-bold fs-4">Python</div>
+            <div class="text-muted small">Язык</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+          <div class="p-3 border rounded text-center">
+            <div class="text-warning fw-bold fs-4">Bootstrap</div>
+            <div class="text-muted small">Фреймворк</div>
+          </div>
+        </div>
+        <div class="col-md-3 col-6 mb-3">
+          <div class="p-3 border rounded text-center">
+            <div class="text-info fw-bold fs-4">SQlite</div>
+            <div class="text-muted small">СУБД</div>
+          </div>
+        </div>
+      </div>
+      {% if not user.is_authenticated %}
+        <div class="text-center mt-5 pt-5">
+          <h3 class="mb-4">Готовы начать?</h3>
+          <p class="text-muted mb-4">Примите участие в тестировании разработанной системы</p>
+          <div class="d-flex flex-column flex-sm-row justify-content-center gap-3">
+            <a class="btn btn-primary d-flex btn-lg px-5 align-items-center" href="{% url 'register' %}">
+              <i class="bi bi-person-plus me-2"></i>
+              <span>Зарегистрироваться</span>
+            </a>
+            <a class="btn btn-outline-primary d-flex btn-lg align-items-center" href="{% url 'login' %}">
+              <i class="bi bi-box-arrow-in-right me-2"></i>
+              <span>Войти</span>
+            </a>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
+{% block extra_js %}
+  <script src="{% static 'js/home.js' %}"></script>
+{% endblock %}

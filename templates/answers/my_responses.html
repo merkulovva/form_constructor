@@ -1,0 +1,298 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Мои ответы - Мастерская Форм{% endblock %}
+
+{% block content %}
+<div class="container py-3 py-md-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center mb-4 gap-2">
+        <div>
+            <h1 class="h3 mb-0">Мои ответы</h1>
+            <p class="text-muted mb-0 small">История ваших ответов на опросы</p>
+        </div>
+    </div>
+
+    <!-- Панель фильтрации и сортировки -->
+    <div class="card mb-4 border-0 shadow-sm">
+        <div class="card-body p-3">
+            <form method="get" id="filterForm">
+                <div class="row g-2">
+                    <!-- Строка поиска -->
+                    <div class="col-12 col-md-12 col-lg-5">
+                        <div class="input-group input-group-sm">
+                            <input type="text" 
+                                   class="form-control form-control-sm" 
+                                   name="search"
+                                   id="searchInput" 
+                                   placeholder="Поиск по названию опроса..."
+                                   value="{{ search_query }}">
+                            <button class="btn btn-primary btn-sm" type="submit" id="searchBtn">
+                                <i class="bi bi-search"></i> <span class="d-none d-sm-inline">Поиск</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-2">
+                        <select class="form-select form-select-sm" name="date" id="dateFilter">
+                            <option value="all" {% if date_filter == 'all' %}selected{% endif %}>За всё время</option>
+                            <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Сегодня</option>
+                            <option value="week" {% if date_filter == 'week' %}selected{% endif %}>За неделю</option>
+                            <option value="month" {% if date_filter == 'month' %}selected{% endif %}>За месяц</option>
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-2">
+                        <select class="form-select form-select-sm" name="has_files" id="fileFilter">
+                            <option value="all" {% if file_filter == 'all' %}selected{% endif %}>Все ответы</option>
+                            <option value="with_files" {% if file_filter == 'with_files' %}selected{% endif %}>
+                                С файлами
+                            </option>
+                            <option value="without_files" {% if file_filter == 'without_files' %}selected{% endif %}>
+                                Без файлов
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-2">
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white d-none d-lg-flex">
+                                <i class="bi bi-sort-down text-muted"></i>
+                            </span>
+                            <select class="form-select form-select-sm" name="sort" id="sortBy">
+                                <option value="date_created_desc" {% if sort_by == 'date_created_desc' %}selected{% endif %}>Сначала новые</option>
+                                <option value="date_created_asc" {% if sort_by == 'date_created_asc' %}selected{% endif %}>Сначала старые</option>
+                                <option value="title_asc" {% if sort_by == 'title_asc' %}selected{% endif %}>Название (А-Я)</option>
+                                <option value="title_desc" {% if sort_by == 'title_desc' %}selected{% endif %}>Название (Я-А)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-6 col-lg-1">
+                        <button type="button" class="btn btn-outline-secondary btn-sm w-100" id="resetFilters">
+                            <i class="bi bi-arrow-repeat"></i> <span class="d-none d-lg-inline">Сбросить</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <input type="hidden" name="page" id="pageInput" value="1">
+            </form>
+        </div>
+    </div>
+
+    {% if attempts %}
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="text-muted small">
+            <i class="bi bi-info-circle me-1"></i>
+            Найдено: {{ attempts.paginator.count }} ответов
+        </div>
+    </div>
+    {% endif %}
+
+    {% if attempts %}
+        <div class="row g-3">
+            {% for attempt in attempts %}
+            <div class="col-12 col-sm-6 col-lg-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body d-flex flex-column p-3">
+                        <h5 class="card-title mb-2 fs-6">{{ attempt.form.title|truncatechars:60 }}</h5>
+                        <p class="text-muted small mb-2">
+                            <i class="bi bi-calendar me-1"></i>
+                            {{ attempt.date_created|date:"d.m.Y H:i" }}
+                        </p>
+                        
+                        <p class="mb-2">
+                            <span class="badge bg-primary">{{ attempt.answers_set.all|length }} ответов</span>
+                        </p>
+                        
+                        {% if attempt.answers_with_files %}
+                            <div class="mt-2">
+                                <h6 class="text-muted mb-1 small">Прикрепленные файлы:</h6>
+                                {% for file_answer in attempt.answers_with_files|slice:":2" %}
+                                    <div class="mt-1 p-1 bg-light rounded small">
+                                        <i class="bi bi-paperclip me-1"></i>
+                                        <a href="{% url 'answers:download_answer_file' file_answer.answer_id %}" target="_blank" class="text-decoration-none small">
+                                            Вопрос #{{ file_answer.question_order }}
+                                            {% if file_answer.file_info.original_name %}
+                                                <br>
+                                                <small class="text-muted">{{ file_answer.file_info.original_name|truncatechars:20 }}</small>
+                                            {% endif %}
+                                        </a>
+                                    </div>
+                                {% endfor %}
+                                {% if attempt.answers_with_files|length > 2 %}
+                                <div class="text-center mt-1">
+                                    <small class="text-muted">+ еще {{ attempt.answers_with_files|length|add:"-2" }} файлов</small>
+                                </div>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                        
+                        <div class="mt-auto pt-2">
+                            <a href="{% url 'answers:response_detail' attempt.id %}" class="btn btn-outline-primary btn-sm w-100">
+                                <i class="bi bi-eye me-1"></i>Просмотреть ответы
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <!-- Пагинация -->
+        {% if attempts.has_other_pages %}
+        <nav aria-label="Page navigation" class="mt-4">
+            <ul class="pagination pagination-sm justify-content-center flex-wrap">
+                {% if attempts.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ attempts.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_filter != 'all' %}&date={{ date_filter }}{% endif %}{% if file_filter != 'all' %}&has_files={{ file_filter }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}">
+                        &laquo;
+                    </a>
+                </li>
+                {% endif %}
+                
+                {% for i in attempts.paginator.page_range %}
+                    {% if attempts.number == i %}
+                    <li class="page-item active d-none d-sm-block"><span class="page-link">{{ i }}</span></li>
+                    {% elif i > attempts.number|add:'-3' and i < attempts.number|add:'3' %}
+                    <li class="page-item d-none d-sm-block">
+                        <a class="page-link" href="?page={{ i }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_filter != 'all' %}&date={{ date_filter }}{% endif %}{% if file_filter != 'all' %}&has_files={{ file_filter }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}">{{ i }}</a>
+                    </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if attempts.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ attempts.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if date_filter != 'all' %}&date={{ date_filter }}{% endif %}{% if file_filter != 'all' %}&has_files={{ file_filter }}{% endif %}{% if sort_by %}&sort={{ sort_by }}{% endif %}">
+                        &raquo;
+                    </a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        
+    {% else %}
+        <!-- Сообщение при отсутствии результатов -->
+        <div class="text-center py-5">
+            <div class="display-1 text-muted mb-3">
+                <i class="bi bi-search"></i>
+            </div>
+            <h3 class="h4 text-muted mb-3">Ничего не найдено</h3>
+            <p class="text-muted mb-4 small">
+                {% if search_query or date_filter != 'all' or file_filter != 'all' %}
+                    По вашему запросу "{{ search_query }}" и выбранным фильтрам ничего не найдено.<br>
+                    Попробуйте изменить параметры поиска или сбросить фильтры.
+                {% else %}
+                    У вас пока нет ответов. Пройдите несколько опросов, чтобы они здесь появились.
+                {% endif %}
+            </p>
+            {% if search_query or date_filter != 'all' or file_filter != 'all' %}
+            <button class="btn btn-primary btn-sm" id="resetFiltersBtn">
+                <i class="bi bi-arrow-repeat me-2"></i>Сбросить фильтры
+            </button>
+            {% else %}
+            <a href="/" class="btn btn-primary btn-sm">
+                <i class="bi bi-search me-2"></i>Найти опросы
+            </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+<style>
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+}
+
+.input-group-sm .form-control,
+.input-group-sm .btn,
+.form-select-sm {
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.card-body {
+    padding: 0.75rem !important;
+}
+
+@media (max-width: 576px) {
+    .card-body {
+        padding: 0.75rem !important;
+    }
+    .btn-sm {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.75rem;
+    }
+    .form-select-sm,
+    .form-control-sm {
+        font-size: 0.75rem;
+    }
+    .badge {
+        font-size: 0.7rem;
+    }
+}
+
+.form-select:focus, .form-control:focus {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const filterForm = document.getElementById('filterForm');
+    const dateFilter = document.getElementById('dateFilter');
+    const fileFilter = document.getElementById('fileFilter');
+    const sortBy = document.getElementById('sortBy');
+    const resetBtn = document.getElementById('resetFilters');
+    const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+    const searchInput = document.getElementById('searchInput');
+    const pageInput = document.getElementById('pageInput');
+    
+    function submitForm() {
+        pageInput.value = '1';
+        filterForm.submit();
+    }
+    
+    if (dateFilter) dateFilter.addEventListener('change', submitForm);
+    if (fileFilter) fileFilter.addEventListener('change', submitForm);
+    if (sortBy) sortBy.addEventListener('change', submitForm);
+    
+    if (searchInput) {
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitForm();
+            }
+        });
+    }
+    
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function() {
+            if (searchInput) searchInput.value = '';
+            if (dateFilter) dateFilter.value = 'all';
+            if (fileFilter) fileFilter.value = 'all';
+            if (sortBy) sortBy.value = 'date_created_desc';
+            submitForm();
+        });
+    }
+    
+    if (resetFiltersBtn) {
+        resetFiltersBtn.addEventListener('click', function() {
+            if (searchInput) searchInput.value = '';
+            if (dateFilter) dateFilter.value = 'all';
+            if (fileFilter) fileFilter.value = 'all';
+            if (sortBy) sortBy.value = 'date_created_desc';
+            submitForm();
+        });
+    }
+});
+</script>
+{% endblock %}

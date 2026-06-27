@@ -1,0 +1,79 @@
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
+}
+
+.input-group-sm .form-control,
+.input-group-sm .btn,
+.form-select-sm {
+    font-size: 0.875rem;
+    line-height: 1.5;
+}
+
+.card-body {
+    padding: 0.75rem !important;
+}
+
+.input-group-text {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+}
+
+.input-group-text i {
+    font-size: 0.875rem;
+}
+
+.form-select-sm {
+    padding-right: 1.5rem;
+    min-width: 100px;
+}
+
+@media (max-width: 576px) {
+    .card-body {
+        padding: 0.75rem !important;
+    }
+    .btn-sm {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.75rem;
+    }
+    .form-select-sm,
+    .form-control-sm {
+        font-size: 0.75rem;
+        min-width: 80px;
+    }
+    .input-group-text {
+        padding: 0.2rem 0.4rem;
+    }
+    .input-group-text i {
+        font-size: 0.75rem;
+    }
+}
+
+@media (max-width: 992px) {
+    .input-group-text {
+        padding: 0.25rem 0.4rem;
+    }
+    .form-select-sm {
+        min-width: 80px;
+        font-size: 0.75rem;
+    }
+}
+
+.form-select:focus, 
+.form-control:focus {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+.btn-outline-secondary:hover {
+    background-color: #f8f9fa;
+    border-color: #6c757d;
+}
+
+.btn-primary.btn-sm {
+    white-space: nowrap;
+}

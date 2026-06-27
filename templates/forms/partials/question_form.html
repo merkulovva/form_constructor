@@ -1,0 +1,166 @@
+<div class="p-4">
+    <form method="post" class="question-edit-form" id="questionForm">
+        {% csrf_token %}
+        <input type="hidden" name="question_id" value="{% if question %}{{ question.id }}{% else %}new{% endif %}">
+        <input type="hidden" id="questionDataField" data-question='{{ question_json|safe }}'>
+        
+        <!-- Тип вопроса -->
+        <div class="mb-4">
+            <label class="form-label fw-semibold mb-2">Тип вопроса</label>
+            <select class="form-select form-select-lg" name="type" id="id_question_type" required>
+                <option value="">Выберите тип вопроса</option>
+                {% for qt in question_types %}
+                <option value="{{ qt.slug }}" {% if question.type == qt.slug %}selected{% endif %}>
+                    {{ qt.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <!-- Текст вопроса -->
+        <div class="text-setting type-setting mb-4" data-setting="text">
+            <label class="form-label fw-semibold mb-2" id="text_label">Текст вопроса</label>
+            <textarea class="form-control" name="text" id="question_text" rows="3" placeholder="Введите текст вопроса...">{% if question %}{{ question.text }}{% endif %}</textarea>
+        </div>
+
+        <!-- Обязательность -->
+        <div class="is_required-setting type-setting mb-4" data-setting="is_required">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="is_required" id="is_required" 
+                       {% if question.required %}checked{% elif not question %}checked{% endif %}>
+                <label class="form-check-label" for="is_required">
+                    <span class="fw-semibold">Обязательный вопрос</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Прикрепить файл -->
+        <div class="attachment-setting type-setting mb-4 d-none" data-setting="attachment">
+            <label class="form-label fw-semibold mb-2">Прикрепить файл</label>
+            <small class="text-muted d-block mb-2">Файл будет доступен респонденту при прохождении опроса</small>
+            
+            <div class="d-flex align-items-center gap-2">
+                <input type="file" class="form-control" name="attachment_file" id="attachment_file" 
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.png,.jpg,.jpeg,.gif,.mp4,.mp3">
+                {% if question.attachment and question.attachment != 'false' %}
+                <button type="button" class="btn btn-outline-danger btn-sm" id="removeAttachmentBtn" title="Удалить файл">
+                    <i class="bi bi-trash"></i>
+                </button>
+                {% endif %}
+            </div>
+            
+            {% if question.attachment and question.attachment != 'false' %}
+            <input type="hidden" name="attachment_existing" value="{{ question.attachment }}">
+            <div class="mt-2 d-flex align-items-center gap-2" id="existingFile">
+                <i class="bi bi-file-earmark text-primary"></i>
+                <span class="text-muted small">{{ question.attachment_display|default:question.attachment }}</span>
+                <a href="#" class="btn btn-link btn-sm p-0 view-attachment-link" data-attachment="{{ question.attachment }}">
+                    <i class="bi bi-eye"></i> Открыть
+                </a>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Тип просмотра/выбора -->
+        <div class="view_type-setting type-setting mb-4 d-none" data-setting="view_type">
+            <label class="form-label fw-semibold mb-2" id="view_type_label">Тип отображения</label>
+            <select class="form-select" name="view_type" id="view_type"></select>
+        </div>
+
+        <!-- Варианты ответа для выбора -->
+        <div class="choice-variants-setting type-setting mb-4 d-none" data-setting="choice_variants">
+            <label class="form-label fw-semibold mb-3">Варианты ответов</label>
+            <div id="choiceVariantsContainer" class="mb-3"></div>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="addChoiceVariantBtn">
+                <i class="bi bi-plus me-1"></i>Добавить вариант
+            </button>
+        </div>
+
+        <!-- Варианты ответа для ранжирования -->
+        <div class="ranking-variants-setting type-setting mb-4 d-none" data-setting="ranking_variants">
+            <label class="form-label fw-semibold mb-3">Варианты ответов и баллы</label>
+            <div class="mb-2">
+                <small class="text-muted">Укажите порядок, который будет считаться правильным для каждого варианта</small>
+            </div>
+            <div id="rankingVariantsContainer" class="mb-3"></div>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="addRankingVariantBtn">
+                <i class="bi bi-plus me-1"></i>Добавить вариант
+            </button>
+        </div>
+
+        <!-- Правильные ответы и баллы (для текста, числа, даты) -->
+        <div class="correct-answers-setting type-setting mb-4 d-none" data-setting="correct_answers">
+            <label class="form-label fw-semibold mb-3" id="correctAnswersLabel">Правильный ответ и баллы</label>
+            
+            <div id="correctAnswersContainer" class="mb-3">
+                <!-- Контейнер для правильных ответов будет заполняться динамически -->
+            </div>
+            
+            <div id="correctAnswersActions">
+                <button type="button" class="btn btn-outline-primary btn-sm" id="addCorrectAnswerBtn" style="display: none;">
+                    <i class="bi bi-plus me-1"></i>Добавить правильный ответ
+                </button>
+            </div>
+            <small class="text-muted d-block mt-2" id="correctAnswerHint"></small>
+        </div>
+
+        <!-- Столбцы для матрицы -->
+        <div class="column-setting type-setting mb-4 d-none" data-setting="column">
+            <label class="form-label fw-semibold mb-3">Столбцы</label>
+            <div id="columnsContainer" class="mb-3"></div>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="addColumnBtn">
+                <i class="bi bi-plus me-1"></i>Добавить столбец
+            </button>
+        </div>
+
+        <!-- Строки для матрицы -->
+        <div class="row-setting type-setting mb-4 d-none" data-setting="row">
+            <label class="form-label fw-semibold mb-3">Строки</label>
+            <div id="rowsContainer" class="mb-3"></div>
+            <button type="button" class="btn btn-outline-primary btn-sm" id="addRowBtn">
+                <i class="bi bi-plus me-1"></i>Добавить строку
+            </button>
+        </div>
+
+        <!-- Числовые настройки -->
+        <div class="min-setting type-setting mb-3 d-none" data-setting="min">
+            <label class="form-label fw-semibold">Минимальное значение</label>
+            <input type="number" name="min" id="min_value" class="form-control" value="{% if question.min %}{{ question.min }}{% endif %}">
+        </div>
+
+        <div class="max-setting type-setting mb-3 d-none" data-setting="max">
+            <label class="form-label fw-semibold">Максимальное значение</label>
+            <input type="number" name="max" id="max_value" class="form-control" value="{% if question.max %}{{ question.max }}{% endif %}">
+        </div>
+
+        <!-- Подписи для шкалы -->
+        <div class="left_label-setting type-setting mb-3 d-none" data-setting="left_label">
+            <label class="form-label fw-semibold">Подпись слева</label>
+            <input type="text" name="left_label" id="left_label_value" class="form-control" value="{% if question.left_label %}{{ question.left_label }}{% endif %}">
+        </div>
+
+        <div class="right_label-setting type-setting mb-3 d-none" data-setting="right_label">
+            <label class="form-label fw-semibold">Подпись справа</label>
+            <input type="text" name="right_label" id="right_label_value" class="form-control" value="{% if question.right_label %}{{ question.right_label }}{% endif %}">
+        </div>
+
+        <!-- Булевы настройки для чисел -->
+        <div class="integer_only-setting type-setting mb-2 d-none" data-setting="integer_only">
+            <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" name="integer_only" id="integer_only" 
+                    {% if not question or question.integer_only != 'false' %}checked{% endif %}>
+                <label class="form-check-label" for="integer_only">Только целые числа</label>
+            </div>
+        </div>
+
+        <!-- Кнопки действий -->
+        <div class="mt-5 pt-3 border-top">
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary save-question-btn">
+                    <i class="bi bi-check-lg me-1"></i>Сохранить вопрос
+                </button>
+            </div>
+        </div>
+    </form>
+</div>

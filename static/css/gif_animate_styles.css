@@ -1,0 +1,17 @@
+img[src*='loop.gif'] {
+    transition: all 0.3s ease;
+}
+
+img[src*='loop.gif']:hover {
+    transform: scale(1.02);
+    box-shadow: 0 15px 30px rgba(0, 0, 0, 0.15) !important;
+}
+
+.bg-white.rounded-3.shadow-sm.border {
+    transition: all 0.3s ease;
+}
+
+.bg-white.rounded-3.shadow-sm.border:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1) !important;
+}

@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}
+  Настройка логики - {{ form_obj.title }}
+{% endblock %}
+
+{% block content %}
+  <div class="container-fluid px-4 pt-3 pb-5">
+    <div class="d-flex align-items-center justify-content-between mb-4">
+      <div>
+        <a href="{% url 'forms:edit_form' form_obj.id %}" class="btn btn-outline-secondary btn-sm me-2"><i class="bi bi-arrow-left"></i> Назад</a>
+        <h1 class="h4 d-inline-block ms-2">Логика переходов</h1>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-8">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom-0 pt-4">
+            <h5 class="mb-0">Правила</h5>
+            <p class="text-muted small mb-0 mt-1">Если ответ на вопрос совпадает с указанным значением — показывается дополнительный вопрос</p>
+          </div>
+          <div class="card-body">
+            {% if not questions %}
+              <div class="text-center py-5 text-muted">
+                <i class="bi bi-diagram-3 display-4 mb-3"></i>
+                <p>Сначала добавьте вопросы в опрос</p>
+              </div>
+            {% else %}
+              <div id="rulesContainer">
+                {% for question in questions %}
+                  {% if question.type == 'choice' or question.type == 'text' or question.type == 'numeric' %}
+                    <div class="question-rules mb-4 border rounded p-3" data-question-id="{{ question.id }}" data-type="{{ question.type }}">
+                      <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                          <span class="badge bg-secondary me-2">{{ question.order }}</span>
+                          <strong>{{ question.text|truncatechars:100 }}</strong>
+                          <span class="badge bg-info ms-2">{{ question.type }}</span>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary add-rule-btn" data-question-id="{{ question.id }}" data-question-order="{{ question.order }}" data-question-text="{{ question.text }}" data-question-type="{{ question.type }}"><i class="bi bi-plus"></i> Правило</button>
+                      </div>
+
+                      <div class="existing-rules">
+                        {% for logic in question.logics %}
+                          <div class="rule-item border-start border-primary border-3 ps-3 mb-2 py-2" data-logic-id="{{ logic.id }}">
+                            <div class="d-flex justify-content-between align-items-start">
+                              <div class="rule-display">
+                                <span class="text-muted small">Если ответ:</span>
+                                {% for value in logic.condition_values %}
+                                  <span class="badge bg-primary me-1">"{{ value }}"</span>
+                                {% endfor %}
+                                <span class="text-muted small mx-1">→</span>
+                                <span class="fw-medium">показать вопрос {{ logic.target_question.order }}</span>
+                                <span class="text-muted">"{{ logic.target_question.text|truncatechars:40 }}"</span>
+                              </div>
+                              <button type="button" class="btn btn-sm btn-outline-danger delete-rule" data-logic-id="{{ logic.id }}"><i class="bi bi-trash"></i></button>
+                            </div>
+                          </div>
+                        {% empty %}
+                          <div class="text-muted small py-2 no-rules-placeholder">
+                            <i class="bi bi-info-circle me-1"></i> Нет правил
+                          </div>
+                        {% endfor %}
+                      </div>
+                    </div>
+                  {% endif %}
+                {% endfor %}
+              </div>
+
+              <!-- Основной порядок -->
+              <div class="mt-4 pt-3 border-top">
+                <h6 class="text-muted mb-3"><i class="bi bi-list-ol me-2"></i>Порядок вопросов</h6>
+                <div class="d-flex flex-wrap gap-2">
+                  {% for question in questions %}
+                    <span class="badge bg-light text-dark px-3 py-2">{{ question.order }}. {{ question.text|truncatechars:30 }}</span>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-4">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white border-bottom-0 pt-4">
+            <h5 class="mb-0">Инструкция</h5>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <i class="bi bi-1-circle-fill text-primary me-2"></i>
+              Выберите вопрос
+            </div>
+            <div class="mb-3">
+              <i class="bi bi-2-circle-fill text-primary me-2"></i>
+              Укажите значение ответа
+            </div>
+            <div class="mb-3">
+              <i class="bi bi-3-circle-fill text-primary me-2"></i>
+              Выберите дополнительный вопрос
+            </div>
+            <div class="alert alert-info mt-3 small">
+              <i class="bi bi-lightbulb me-2"></i>
+              Дополнительный вопрос появится только при выборе указанного варианта
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модальное окно -->
+  <div class="modal fade" id="addRuleModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Правило перехода</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="ruleForm">
+            {% csrf_token %}
+            <input type="hidden" id="sourceQuestionId" />
+            <input type="hidden" id="sourceQuestionType" />
+
+            <div class="mb-3">
+              <label class="form-label">Вопрос</label>
+              <p class="form-control-plaintext fw-medium" id="sourceQuestionText"></p>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Если ответ</label>
+              <input type="text" class="form-control" id="conditionValue" placeholder="Введите значение для сравнения" required />
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label">Показать вопрос</label>
+              <select class="form-select" id="targetQuestionSelect" required>
+                <option value="">Выберите вопрос</option>
+                {% for question in questions %}
+                  <option value="{{ question.id }}" data-order="{{ question.order }}" data-text="{{ question.text }}">{{ question.order }}. {{ question.text|truncatechars:80 }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="button" class="btn btn-primary" id="saveRuleBtn">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block extra_js %}
+  <script>
+document.addEventListener('DOMContentLoaded', function() {
+    const formId = {{ form_obj.id }};
+    
+    function getCsrfToken() {
+        return document.querySelector('[name=csrfmiddlewaretoken]').value;
+    }
+    
+    function showToast(message, type = 'info') {
+        let container = document.getElementById('toastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toastContainer';
+            container.className = 'toast-container position-fixed top-0 end-0 p-3';
+            container.style.zIndex = '9999';
+            document.body.appendChild(container);
+        }
+        
+        const toast = document.createElement('div');
+        toast.className = `toast align-items-center text-bg-${type} border-0`;
+        toast.setAttribute('role', 'alert');
+        toast.innerHTML = `
+            <div class="d-flex">
+                <div class="toast-body">${message}</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+            </div>
+        `;
+        container.appendChild(toast);
+        const bsToast = new bootstrap.Toast(toast, { autohide: true, delay: 3000 });
+        bsToast.show();
+        toast.addEventListener('hidden.bs.toast', () => toast.remove());
+    }
+    
+    // Открытие модального окна
+    document.querySelectorAll('.add-rule-btn').forEach(btn => {
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            
+            const questionId = this.dataset.questionId;
+            const questionOrder = this.dataset.questionOrder;
+            const questionText = this.dataset.questionText;
+            const questionType = this.dataset.questionType;
+            
+            document.getElementById('sourceQuestionId').value = questionId;
+            document.getElementById('sourceQuestionType').value = questionType;
+            document.getElementById('sourceQuestionText').innerHTML = 
+                `<span class="badge bg-secondary me-2">${questionOrder}</span> ${escapeHtml(questionText)}`;
+            
+            document.getElementById('conditionValue').value = '';
+            
+            const currentOrder = parseInt(questionOrder);
+            const options = document.querySelectorAll('#targetQuestionSelect option');
+            options.forEach(opt => {
+                if (opt.value) {
+                    const optOrder = parseInt(opt.dataset.order);
+                    if (optOrder > currentOrder) {
+                        opt.style.display = '';
+                        opt.disabled = false;
+                    } else {
+                        opt.style.display = 'none';
+                        opt.disabled = true;
+                    }
+                }
+            });
+            document.getElementById('targetQuestionSelect').value = '';
+            
+            const modal = new bootstrap.Modal(document.getElementById('addRuleModal'));
+            modal.show();
+        });
+    });
+    
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    document.getElementById('saveRuleBtn')?.addEventListener('click', function() {
+        const sourceId = document.getElementById('sourceQuestionId').value;
+        const targetId = document.getElementById('targetQuestionSelect').value;
+        const conditionValue = document.getElementById('conditionValue').value.trim();
+        
+        if (!targetId) {
+            showToast('Выберите целевой вопрос', 'warning');
+            return;
+        }
+        
+        if (!conditionValue) {
+            showToast('Укажите значение ответа для условия', 'warning');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('csrfmiddlewaretoken', getCsrfToken());
+        formData.append('source_question', sourceId);
+        formData.append('target_question', targetId);
+        formData.append('condition_values[]', conditionValue);
+        
+        fetch(`/forms/edit/${formId}/logic/save/`, {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+                setTimeout(() => window.location.reload(), 1000);
+            } else {
+                showToast(data.error || 'Ошибка сохранения', 'danger');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('Ошибка соединения', 'danger');
+        });
+    });
+    
+    document.querySelectorAll('.delete-rule').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (!confirm('Удалить правило?')) return;
+            
+            const logicId = this.dataset.logicId;
+            fetch(`/forms/edit/${formId}/logic/delete/${logicId}/`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': getCsrfToken() }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    this.closest('.rule-item').remove();
+                    
+                    const container = this.closest('.existing-rules');
+                    if (container.children.length === 0) {
+                        container.innerHTML = '<div class="text-muted small py-2 no-rules-placeholder"><i class="bi bi-info-circle me-1"></i> Нет правил</div>';
+                    }
+                } else {
+                    showToast(data.error || 'Ошибка удаления', 'danger');
+                }
+            });
+        });
+    });
+});
+</script>
+{% endblock %}
